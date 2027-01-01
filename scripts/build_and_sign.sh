@@ -8,7 +8,7 @@ set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="MacFaceUnlock"
-VERSION="${VERSION:-0.4.0}"
+VERSION="${VERSION:-0.4.2}"
 DIST_DIR="$PROJECT_DIR/dist"
 APP_BUNDLE="$DIST_DIR/$APP_NAME.app"
 CONTENTS_DIR="$APP_BUNDLE/Contents"
@@ -53,6 +53,8 @@ cat > "$CONTENTS_DIR/Info.plist" <<PLIST
   <true/>
   <key>NSCameraUsageDescription</key>
   <string>로컬 얼굴 특징 검증 및 스푸핑 1차 완화(고개 회전 확인)를 위해 전면 카메라를 사용합니다. 영상은 저장되거나 외부로 전송되지 않습니다.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>신뢰 네트워크 가드 동작 시 현재 연결된 기본 게이트웨이 식별자를 확인하기 위해 로컬 네트워크 정보를 조회합니다. 원본 IP·MAC 주소는 저장하거나 외부로 전송하지 않습니다.</string>
 </dict>
 </plist>
 PLIST

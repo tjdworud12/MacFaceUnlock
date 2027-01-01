@@ -1,4 +1,5 @@
 import CryptoKit
+import Darwin
 import Foundation
 
 public struct TrustedNetworkEntry: Codable, Identifiable, Equatable, Sendable {
@@ -114,9 +115,18 @@ public enum NetworkDetectionError: Error, LocalizedError, Equatable, Sendable {
         case let .arpLookupFailed(gatewayIP, arpOutput, stderr):
             let parts = [Self.compact(arpOutput), Self.compact(stderr)].filter { !$0.isEmpty }
             let detail = parts.isEmpty ? "" : " — \(parts.joined(separator: " / "))"
+            let hint: String
+            if arpOutput.localizedCaseInsensitiveContains("no entry") {
+                hint = L10n.t(
+                    " [시스템 설정 → 개인정보 보호 및 보안 → 로컬 네트워크에서 MacFaceUnlock 허용 여부를 확인하세요]",
+                    " [Check System Settings → Privacy & Security → Local Network for MacFaceUnlock]"
+                )
+            } else {
+                hint = ""
+            }
             return L10n.t(
-                "게이트웨이(\(gatewayIP))의 ARP MAC 주소를 확인할 수 없습니다.\(detail)",
-                "Could not resolve ARP MAC address for gateway (\(gatewayIP)).\(detail)"
+                "게이트웨이(\(gatewayIP))의 ARP MAC 주소를 확인할 수 없습니다.\(detail)\(hint)",
+                "Could not resolve ARP MAC address for gateway (\(gatewayIP)).\(detail)\(hint)"
             )
         }
     }
@@ -308,13 +318,17 @@ public final class TrustedNetworkStore: @unchecked Sendable {
     }
 
     public static func detectCurrentNetworkDetailed(
-        runner: NetworkCommandRunner = { path, args, timeout in
-            TrustedNetworkStore.runCommand(path, args, timeout: timeout)
-        },
-        timeout: TimeInterval = defaultCommandTimeout
+        runner: NetworkCommandRunner? = nil,
+        timeout: TimeInterval = defaultCommandTimeout,
+        trySysctl: Bool? = nil
     ) -> Result<CurrentNetworkInfo, NetworkDetectionError> {
+        let execRunner: NetworkCommandRunner = runner ?? { path, args, timeout in
+            TrustedNetworkStore.runCommand(path, args, timeout: timeout)
+        }
+        let shouldTrySysctl = trySysctl ?? (runner == nil)
+
         let routeCmd = "/sbin/route -n get default"
-        let routeRes = runner("/sbin/route", ["-n", "get", "default"], timeout)
+        let routeRes = execRunner("/sbin/route", ["-n", "get", "default"], timeout)
         if let err = routeRes.launchError {
             return .failure(.commandLaunchFailed(command: routeCmd, reason: err))
         }
@@ -338,36 +352,61 @@ public final class TrustedNetworkStore: @unchecked Sendable {
             return .failure(.missingInterface(routeOutput: routeRes.stdout))
         }
 
-        let arpRes = runner("/usr/sbin/arp", ["-n", gwIP], timeout)
         var resolvedMAC: String? = nil
-        if arpRes.succeeded {
-            resolvedMAC = parseMAC(in: arpRes.stdout, matchingIP: gwIP)
+        var attemptNotes: [String] = []
+        var lastArpOut = ""
+        var lastArpErr = ""
+
+        // 1. In-process sysctl(NET_RT_FLAGS, RTF_LLINFO) lookup avoids spawning /usr/sbin/arp.
+        if shouldTrySysctl {
+            let sysctlRes = resolveGatewayMACViaSysctl(gatewayIP: gwIP)
+            if let mac = sysctlRes.mac {
+                resolvedMAC = mac
+            } else if let note = sysctlRes.note {
+                attemptNotes.append("sysctl: \(note)")
+            }
         }
 
-        // Fallback: query full ARP table without hostname resolution if targeted lookup failed or was incomplete.
-        var lastArpOut = arpRes.stdout
-        var lastArpErr = arpRes.stderr
-        if resolvedMAC == nil {
-            let arpAllRes = runner("/usr/sbin/arp", ["-an"], timeout)
-            if arpAllRes.succeeded, let fallbackMAC = parseMAC(in: arpAllRes.stdout, matchingIP: gwIP) {
-                resolvedMAC = fallbackMAC
+        // 2. Fallback chain: targeted `arp -n`, interface-scoped `arp -n -i <iface>`, then full `arp -an`.
+        let arpAttempts: [(label: String, args: [String])] = [
+            ("arp -n", ["-n", gwIP]),
+            ("arp -n -i \(iface)", ["-n", "-i", iface, gwIP]),
+            ("arp -an", ["-an"]),
+        ]
+
+        for attempt in arpAttempts where resolvedMAC == nil {
+            let res = execRunner("/usr/sbin/arp", attempt.args, timeout)
+            if res.succeeded, let mac = parseMAC(in: res.stdout, matchingIP: gwIP) {
+                resolvedMAC = mac
+                break
+            }
+
+            if !res.stdout.isEmpty { lastArpOut = res.stdout }
+            if let launchErr = res.launchError {
+                let note = "\(attempt.label) launch error: \(launchErr)"
+                attemptNotes.append(note)
+                lastArpErr = [lastArpErr, note].filter { !$0.isEmpty }.joined(separator: "; ")
+            } else if res.timedOut {
+                let note = "\(attempt.label) timed out"
+                attemptNotes.append(note)
+                lastArpErr = [lastArpErr, note].filter { !$0.isEmpty }.joined(separator: "; ")
             } else {
-                if !arpAllRes.stdout.isEmpty { lastArpOut = arpAllRes.stdout }
-                let extraErr: String
-                if let launchErr = arpAllRes.launchError {
-                    extraErr = "arp -an launch error: \(launchErr)"
-                } else if arpAllRes.timedOut {
-                    extraErr = "arp -an timed out"
-                } else {
-                    extraErr = arpAllRes.stderr
-                }
-                if !extraErr.isEmpty {
-                    lastArpErr = [lastArpErr, extraErr].filter { !$0.isEmpty }.joined(separator: "; ")
+                let outCompact = res.stdout.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+                let errCompact = res.stderr.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+                attemptNotes.append("\(attempt.label) exit=\(res.exitCode) out='\(outCompact.prefix(80))' err='\(errCompact.prefix(80))'")
+                if !errCompact.isEmpty {
+                    lastArpErr = [lastArpErr, errCompact].filter { !$0.isEmpty }.joined(separator: "; ")
                 }
             }
         }
 
         guard let mac = resolvedMAC else {
+            if !attemptNotes.isEmpty {
+                AppLogger.shared.log(
+                    category: "trusted-network",
+                    "ARP lookup failed for iface=\(iface) attempts=[\(attemptNotes.joined(separator: " | "))]"
+                )
+            }
             return .failure(
                 .arpLookupFailed(
                     gatewayIP: gwIP,
@@ -390,6 +429,81 @@ public final class TrustedNetworkStore: @unchecked Sendable {
                 displayLabel: label
             )
         )
+    }
+
+    /// Reads the IPv4 ARP table directly via Darwin `sysctl(CTL_NET, PF_ROUTE, 0, AF_INET, NET_RT_FLAGS, RTF_LLINFO)`
+    /// inside the app process (no subprocess spawn).
+    public static func resolveGatewayMACViaSysctl(gatewayIP: String) -> (mac: String?, note: String?) {
+        var target = in_addr()
+        guard gatewayIP.withCString({ inet_pton(AF_INET, $0, &target) }) == 1 else {
+            return (nil, "invalid IPv4")
+        }
+
+        var mib: [Int32] = [CTL_NET, PF_ROUTE, 0, AF_INET, NET_RT_FLAGS, RTF_LLINFO]
+        var bufLen = 0
+        guard sysctl(&mib, UInt32(mib.count), nil, &bufLen, nil, 0) == 0, bufLen > 0 else {
+            return (nil, "sysctl size failed errno=\(errno)")
+        }
+
+        var buffer = [UInt8](repeating: 0, count: bufLen)
+        guard sysctl(&mib, UInt32(mib.count), &buffer, &bufLen, nil, 0) == 0 else {
+            return (nil, "sysctl read failed errno=\(errno)")
+        }
+
+        var entriesSeen = 0
+        var matchedWithoutMAC = false
+        let macFound: String? = buffer.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return nil }
+            var offset = 0
+            let headerSize = MemoryLayout<rt_msghdr>.size
+            while offset + headerSize <= bufLen {
+                let rtm = base.advanced(by: offset).loadUnaligned(as: rt_msghdr.self)
+                let msgLen = Int(rtm.rtm_msglen)
+                guard msgLen >= headerSize, offset + msgLen <= bufLen else { break }
+
+                if (Int32(rtm.rtm_addrs) & RTA_DST) != 0, offset + headerSize + MemoryLayout<sockaddr_in>.size <= bufLen {
+                    let sin = base.advanced(by: offset + headerSize).loadUnaligned(as: sockaddr_in.self)
+                    if sin.sin_family == UInt8(AF_INET) {
+                        entriesSeen += 1
+                        let saStep = saAlignedSize(Int(sin.sin_len))
+                        let sdlOffset = offset + headerSize + saStep
+                        if sin.sin_addr.s_addr == target.s_addr {
+                            if sdlOffset + MemoryLayout<sockaddr_dl>.size <= bufLen {
+                                let sdl = base.advanced(by: sdlOffset).loadUnaligned(as: sockaddr_dl.self)
+                                let dataOffset = sdlOffset + 8 + Int(sdl.sdl_nlen)
+                                if sdl.sdl_family == UInt8(AF_LINK),
+                                   sdl.sdl_alen == 6,
+                                   dataOffset + 6 <= offset + msgLen
+                                {
+                                    let b = base.advanced(by: dataOffset).assumingMemoryBound(to: UInt8.self)
+                                    let mac = String(
+                                        format: "%02x:%02x:%02x:%02x:%02x:%02x",
+                                        b[0], b[1], b[2], b[3], b[4], b[5]
+                                    )
+                                    if mac != "00:00:00:00:00:00" {
+                                        return mac
+                                    }
+                                }
+                            }
+                            matchedWithoutMAC = true
+                        }
+                    }
+                }
+                offset += msgLen
+            }
+            return nil
+        }
+
+        if let macFound {
+            return (macFound, nil)
+        }
+        return (nil, "entries=\(entriesSeen) matchedWithoutMAC=\(matchedWithoutMAC)")
+    }
+
+    private static func saAlignedSize(_ len: Int) -> Int {
+        let round = MemoryLayout<UInt32>.size
+        if len <= 0 { return round }
+        return (len + round - 1) & ~(round - 1)
     }
 
     public static func computeHash(gatewayIP: String, gatewayMAC: String) -> String {

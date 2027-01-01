@@ -261,6 +261,37 @@ final class TrustedNetworkStoreTests: XCTestCase {
         }
     }
 
+    func testDetectFallsBackToInterfaceScopedArpWhenNoEntry() {
+        let runner: NetworkCommandRunner = { path, args, _ in
+            if path == "/sbin/route" {
+                return CommandResult(exitCode: 0, stdout: "  gateway: 192.168.0.1\n  interface: en0\n", stderr: "")
+            }
+            if args == ["-n", "192.168.0.1"] {
+                return CommandResult(exitCode: 0, stdout: "192.168.0.1 (192.168.0.1) -- no entry\n", stderr: "")
+            }
+            if args == ["-n", "-i", "en0", "192.168.0.1"] {
+                return CommandResult(exitCode: 0, stdout: "? (192.168.0.1) at aa:bb:cc:dd:ee:ff on en0 ifscope [ethernet]\n", stderr: "")
+            }
+            return CommandResult(exitCode: 1, stdout: "", stderr: "unexpected")
+        }
+        let res = TrustedNetworkStore.detectCurrentNetworkDetailed(runner: runner)
+        switch res {
+        case .success(let info):
+            XCTAssertEqual(info.gatewayMAC, "aa:bb:cc:dd:ee:ff")
+        case .failure(let err):
+            XCTFail("Expected interface-scoped ARP fallback to succeed, got \(err)")
+        }
+    }
+
+    func testNoEntryErrorIncludesLocalNetworkPermissionHint() {
+        let err = NetworkDetectionError.arpLookupFailed(
+            gatewayIP: "192.168.0.1",
+            arpOutput: "192.168.0.1 (192.168.0.1) -- no entry",
+            stderr: ""
+        )
+        XCTAssertTrue(err.errorDescription?.contains("Local Network") == true)
+    }
+
     // MARK: - GuardState Sanity
 
     func testGuardStateLockoutAfterTwoConsecutiveFailures() {

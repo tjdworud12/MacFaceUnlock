@@ -217,6 +217,42 @@ private func runTests() throws {
     expect(FileManager.default.fileExists(atPath: logger.backupLogFileURL.path), "AppLogger rotates log file to .1")
     let rotatedCurrent = try String(contentsOf: logURL, encoding: .utf8)
     expect(rotatedCurrent.contains("row-5-"), "AppLogger keeps latest entry after rotation")
+
+    // 12. Interface-scoped ARP fallback & Local Network hint on `-- no entry`
+    let ifaceFallback = TrustedNetworkStore.detectCurrentNetworkDetailed(runner: { path, args, _ in
+        if path == "/sbin/route" {
+            return CommandResult(exitCode: 0, stdout: "   gateway: 192.168.0.1\n interface: en0\n", stderr: "")
+        }
+        if args == ["-n", "192.168.0.1"] {
+            return CommandResult(exitCode: 0, stdout: "192.168.0.1 (192.168.0.1) -- no entry\n", stderr: "")
+        }
+        if args == ["-n", "-i", "en0", "192.168.0.1"] {
+            return CommandResult(exitCode: 0, stdout: "? (192.168.0.1) at aa:bb:cc:dd:ee:ff on en0 ifscope [ethernet]\n", stderr: "")
+        }
+        return CommandResult(exitCode: 1, stdout: "", stderr: "unexpected")
+    })
+    switch ifaceFallback {
+    case let .success(info):
+        expect(info.gatewayMAC == "aa:bb:cc:dd:ee:ff", "arp -n -i <iface> fallback resolves MAC when arp -n returns no entry")
+    case let .failure(err):
+        expect(false, "expected interface-scoped fallback success, got \(err)")
+    }
+
+    let noEntryErr = NetworkDetectionError.arpLookupFailed(
+        gatewayIP: "192.168.0.1",
+        arpOutput: "192.168.0.1 (192.168.0.1) -- no entry",
+        stderr: ""
+    )
+    expect(
+        (noEntryErr.errorDescription ?? "").contains("로컬 네트워크") || (noEntryErr.errorDescription ?? "").contains("Local Network"),
+        "arp no entry error includes Local Network permission hint"
+    )
+
+    // 13. Native sysctl ARP smoke check on live host
+    if case let .success(info) = live {
+        let sysctlRes = TrustedNetworkStore.resolveGatewayMACViaSysctl(gatewayIP: info.gatewayIP)
+        expect(sysctlRes.mac == info.gatewayMAC, "sysctl RTF_LLINFO matches arp MAC (\(sysctlRes.note ?? "ok"))")
+    }
 }
 
 @main
