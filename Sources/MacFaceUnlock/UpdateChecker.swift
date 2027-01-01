@@ -16,7 +16,7 @@ final class UpdateChecker: Sendable {
         if let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String, !v.isEmpty {
             return v
         }
-        return "0.3.1"
+        return "0.3.2"
     }
 
     private struct GitHubReleaseResponse: Decodable {

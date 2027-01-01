@@ -6,9 +6,13 @@ struct MenuBarView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(vm.isListening ? "MacFaceUnlock · 감시 중" : "MacFaceUnlock · 대기 중")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+            Text(
+                vm.isListening
+                    ? L10n.t("MacFaceUnlock · 감시 중", "MacFaceUnlock · Monitoring")
+                    : L10n.t("MacFaceUnlock · 대기 중", "MacFaceUnlock · Idle")
+            )
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
 
             if vm.isBlocked, let reason = vm.blockReason {
                 Text(reason)
@@ -18,40 +22,48 @@ struct MenuBarView: View {
 
             Divider()
 
-            Button(vm.isListening ? "자동 감시 중지" : "자동 감시 시작") {
+            Button(
+                vm.isListening
+                    ? L10n.t("자동 감시 중지", "Stop Monitoring")
+                    : L10n.t("자동 감시 시작", "Start Monitoring")
+            ) {
                 vm.toggleListening()
             }
 
-            Button("얼굴 검증 테스트 (dry-run)") {
+            Button(L10n.t("얼굴 검증 테스트 (dry-run)", "Test Face Match (dry-run)")) {
                 vm.runDryRunVerify()
             }
             .disabled(vm.isBusy || !vm.hasTemplate)
 
-            Button("설정 마법사 열기") {
+            Button(L10n.t("설정 마법사 열기", "Open Setup Wizard")) {
                 openWindow(id: "wizard")
                 NSApp.activate(ignoringOtherApps: true)
             }
 
             if let latest = vm.availableUpdateVersion {
-                Button("새 버전 v\(latest) 다운로드 열기") {
+                Button(L10n.t("새 버전 v\(latest) 다운로드 열기", "Download v\(latest)")) {
                     vm.openUpdatePage()
                 }
             } else {
-                Button(vm.isCheckingUpdate ? "업데이트 확인 중..." : "업데이트 확인 (v\(vm.currentVersion))") {
+                Button(
+                    vm.isCheckingUpdate
+                        ? L10n.t("업데이트 확인 중...", "Checking updates...")
+                        : L10n.t("업데이트 확인 (v\(vm.currentVersion))", "Check for Updates (v\(vm.currentVersion))")
+                ) {
                     vm.checkForUpdates(silent: false)
                 }
                 .disabled(vm.isCheckingUpdate)
             }
 
             if vm.isBlocked || vm.guardState.consecutiveFailures > 0 {
-                Button("쿨다운 해제") {
+                Button(L10n.t("쿨다운 해제", "Clear Cooldown")) {
                     vm.clearLockout()
                 }
             }
 
             Divider()
 
-            Button("종료") {
+            Button(L10n.t("종료", "Quit")) {
                 if vm.isListening { vm.toggleListening() }
                 NSApp.terminate(nil)
             }

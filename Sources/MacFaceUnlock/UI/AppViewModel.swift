@@ -15,11 +15,11 @@ enum WizardStep: Int, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .welcome: return "시작"
-        case .permissions: return "권한"
-        case .enroll: return "얼굴 등록"
-        case .password: return "암호 저장"
-        case .finish: return "완료"
+        case .welcome: return L10n.t("시작", "Welcome")
+        case .permissions: return L10n.t("권한", "Permissions")
+        case .enroll: return L10n.t("얼굴 등록", "Enroll")
+        case .password: return L10n.t("암호 저장", "Password")
+        case .finish: return L10n.t("완료", "Finish")
         }
     }
 }
@@ -28,12 +28,18 @@ enum WizardStep: Int, CaseIterable, Identifiable {
 @Observable
 final class AppViewModel {
     var currentStep: WizardStep = .welcome
+    var language: AppLanguage = L10n.current {
+        didSet {
+            L10n.current = language
+            refreshStatus()
+        }
+    }
 
     // Live status
     var hasTemplate = false
     var hasPassword = false
     var cameraAuthorized = false
-    var cameraStatusText = "미결정"
+    var cameraStatusText = ""
     var axTrusted = false
     var guardState = GuardState.load()
     var launchAtLogin = false
@@ -70,7 +76,6 @@ final class AppViewModel {
 
     init() {
         refreshStatus()
-        // Silent 1-time check on launch (ignores network / rate-limit errors).
         checkForUpdates(silent: true)
     }
 
@@ -86,6 +91,12 @@ final class AppViewModel {
         guardState.isBlocked().reason
     }
 
+    func setLanguage(_ lang: AppLanguage) {
+        language = lang
+        statusMessage = ""
+        errorMessage = nil
+    }
+
     func refreshStatus() {
         hasTemplate = templateStore.hasTemplate
         hasPassword = keychain.hasPassword()
@@ -97,19 +108,19 @@ final class AppViewModel {
         switch cam {
         case .authorized:
             cameraAuthorized = true
-            cameraStatusText = "허용됨"
+            cameraStatusText = L10n.t("허용됨", "Allowed")
         case .notDetermined:
             cameraAuthorized = false
-            cameraStatusText = "미결정"
+            cameraStatusText = L10n.t("미결정", "Not Determined")
         case .denied:
             cameraAuthorized = false
-            cameraStatusText = "거부됨"
+            cameraStatusText = L10n.t("거부됨", "Denied")
         case .restricted:
             cameraAuthorized = false
-            cameraStatusText = "제한됨"
+            cameraStatusText = L10n.t("제한됨", "Restricted")
         @unknown default:
             cameraAuthorized = false
-            cameraStatusText = "알 수 없음"
+            cameraStatusText = L10n.t("알 수 없음", "Unknown")
         }
     }
 
@@ -118,15 +129,18 @@ final class AppViewModel {
         do {
             if enabled {
                 try SMAppService.mainApp.register()
-                statusMessage = "로그인 시 자동 실행이 켜졌습니다."
+                statusMessage = L10n.t("로그인 시 자동 실행이 켜졌습니다.", "Launch at login enabled.")
             } else {
                 try SMAppService.mainApp.unregister()
-                statusMessage = "로그인 시 자동 실행이 꺼졌습니다."
+                statusMessage = L10n.t("로그인 시 자동 실행이 꺼졌습니다.", "Launch at login disabled.")
             }
             launchAtLogin = (SMAppService.mainApp.status == .enabled)
         } catch {
             launchAtLogin = (SMAppService.mainApp.status == .enabled)
-            errorMessage = "로그인 항목 설정 실패: \(error.localizedDescription)"
+            errorMessage = L10n.t(
+                "로그인 항목 설정 실패: \(error.localizedDescription)",
+                "Failed to update login item: \(error.localizedDescription)"
+            )
         }
     }
 
@@ -171,7 +185,7 @@ final class AppViewModel {
         errorMessage = nil
         lastEnrollSummary = nil
         statusMessage = ""
-        resetCaptureUI(hint: "얼굴을 원 안에 맞춰 주세요")
+        resetCaptureUI(hint: L10n.t("얼굴을 원 안에 맞춰 주세요", "Center your face in the circle"))
 
         let vm = self
         Task.detached {
@@ -198,8 +212,14 @@ final class AppViewModel {
                 state.lastEvent = "enrolled_gui"
                 try? state.save()
 
-                let summary = String(
+                let koSummary = String(
                     format: "샘플 %d개 · 내부 최대 거리 %.4f · 대칭 변화 %.3f",
+                    result.template.sampleCount,
+                    result.template.maxIntraDistance,
+                    result.observedYawDelta
+                )
+                let enSummary = String(
+                    format: "%d samples · max intra-distance %.4f · motion %.3f",
                     result.template.sampleCount,
                     result.template.maxIntraDistance,
                     result.observedYawDelta
@@ -208,9 +228,9 @@ final class AppViewModel {
                     vm.previewSession = nil
                     vm.captureProgress = 1.0
                     vm.captureSuccess = true
-                    vm.captureHint = "얼굴 등록 완료"
-                    vm.lastEnrollSummary = summary
-                    vm.statusMessage = "얼굴 등록이 완료되었습니다."
+                    vm.captureHint = L10n.t("얼굴 등록 완료", "Enrollment complete")
+                    vm.lastEnrollSummary = L10n.t(koSummary, enSummary)
+                    vm.statusMessage = L10n.t("얼굴 등록이 완료되었습니다.", "Face template saved securely.")
                     vm.isBusy = false
                     vm.refreshStatus()
                 }
@@ -232,13 +252,19 @@ final class AppViewModel {
         errorMessage = nil
         let value = passwordInput
         guard !value.isEmpty else {
-            errorMessage = "비밀번호를 입력하거나 [다음]으로 건너뛰세요."
+            errorMessage = L10n.t(
+                "비밀번호를 입력하거나 [다음]으로 건너뛰세요.",
+                "Enter your password or click Next to skip."
+            )
             return
         }
         do {
             try keychain.savePassword(value)
             passwordInput = ""
-            statusMessage = "Keychain에 암호를 안전하게 저장했습니다."
+            statusMessage = L10n.t(
+                "Keychain에 암호를 안전하게 저장했습니다.",
+                "Password saved securely in Keychain."
+            )
             refreshStatus()
         } catch {
             passwordInput = ""
@@ -252,7 +278,7 @@ final class AppViewModel {
         errorMessage = nil
         lastVerifySummary = nil
         statusMessage = ""
-        resetCaptureUI(hint: "카메라 정면을 바라봐 주세요")
+        resetCaptureUI(hint: L10n.t("카메라 정면을 바라봐 주세요", "Look straight at the camera"))
 
         let vm = self
         Task.detached {
@@ -263,7 +289,7 @@ final class AppViewModel {
             if block.blocked {
                 await MainActor.run {
                     vm.captureHint = ""
-                    vm.errorMessage = block.reason ?? "비활성화 상태"
+                    vm.errorMessage = block.reason ?? L10n.t("비활성화 상태", "Disabled")
                     vm.isBusy = false
                     vm.refreshStatus()
                 }
@@ -290,8 +316,15 @@ final class AppViewModel {
                 )
                 state.recordSuccess(event: "verify_success_dry_run_gui")
                 try? state.save()
-                let summary = String(
+                let koSummary = String(
                     format: "일치 · 연속 %d프레임 · 거리 %.4f ≤ %.4f · %.2fs",
+                    res.matchedFrames,
+                    res.bestDistance,
+                    res.threshold,
+                    res.elapsedSeconds
+                )
+                let enSummary = String(
+                    format: "Matched · %d frames · dist %.4f ≤ %.4f · %.2fs",
                     res.matchedFrames,
                     res.bestDistance,
                     res.threshold,
@@ -301,9 +334,9 @@ final class AppViewModel {
                     vm.previewSession = nil
                     vm.captureProgress = 1.0
                     vm.captureSuccess = true
-                    vm.captureHint = "일치 확인"
-                    vm.lastVerifySummary = summary
-                    vm.statusMessage = "검증 통과 (dry-run)"
+                    vm.captureHint = L10n.t("일치 확인", "Face matched")
+                    vm.lastVerifySummary = L10n.t(koSummary, enSummary)
+                    vm.statusMessage = L10n.t("검증 통과 (dry-run)", "Verification passed (dry-run)")
                     vm.isBusy = false
                     vm.refreshStatus()
                 }
@@ -328,10 +361,8 @@ final class AppViewModel {
             monitor?.stop()
             monitor = nil
             isListening = false
-            statusMessage = "자동 잠금 해제 감시가 중지되었습니다."
+            statusMessage = L10n.t("자동 잠금 해제 감시가 중지되었습니다.", "Monitoring stopped.")
         } else {
-            // Pre-authorize Keychain ACL for BOTH items while unlocked so macOS never
-            // displays the "항상 허용" dialog hidden behind the lock screen.
             do {
                 _ = try templateStore.load()
                 if keychain.hasPassword() {
@@ -340,7 +371,10 @@ final class AppViewModel {
                     }
                 }
             } catch {
-                errorMessage = "Keychain 사전 확인 실패: \(error.localizedDescription)"
+                errorMessage = L10n.t(
+                    "Keychain 사전 확인 실패: \(error.localizedDescription)",
+                    "Keychain pre-check failed: \(error.localizedDescription)"
+                )
                 return
             }
 
@@ -354,7 +388,10 @@ final class AppViewModel {
             m.start()
             monitor = m
             isListening = true
-            statusMessage = "자동 잠금 해제 감시 중 (잠금 후 복귀/깨어남 시 동작)"
+            statusMessage = L10n.t(
+                "자동 잠금 해제 감시 중 (잠금 후 복귀/깨어남 시 동작)",
+                "Monitoring active (triggers on wake or return while locked)"
+            )
         }
     }
 
@@ -363,7 +400,7 @@ final class AppViewModel {
         var state = GuardState.load()
         state.clearLockout()
         try? state.save()
-        statusMessage = "쿨다운과 연속 실패 횟수를 초기화했습니다."
+        statusMessage = L10n.t("쿨다운과 연속 실패 횟수를 초기화했습니다.", "Cooldown and failure counter cleared.")
         refreshStatus()
     }
 
@@ -380,7 +417,10 @@ final class AppViewModel {
             lastEnrollSummary = nil
             lastVerifySummary = nil
             resetCaptureUI(hint: "")
-            statusMessage = "앱 데이터(템플릿·Keychain·쿨다운)를 삭제했습니다. (TCC 권한은 시스템 설정에서 직접 관리)"
+            statusMessage = L10n.t(
+                "앱 데이터(템플릿·Keychain·쿨다운)를 삭제했습니다. (TCC 권한은 시스템 설정에서 직접 관리)",
+                "App data deleted (template, Keychain, cooldown). Manage TCC permissions in System Settings."
+            )
             refreshStatus()
         } catch {
             errorMessage = error.localizedDescription
@@ -410,7 +450,7 @@ final class AppViewModel {
         isCheckingUpdate = true
         if !silent {
             errorMessage = nil
-            updateStatusText = "업데이트 확인 중..."
+            updateStatusText = L10n.t("업데이트 확인 중...", "Checking for updates...")
         }
         let vm = self
         let checker = updateChecker
@@ -423,12 +463,15 @@ final class AppViewModel {
                 case .updateAvailable(let current, let latest, let url):
                     vm.availableUpdateVersion = latest
                     vm.availableUpdateURL = url
-                    vm.updateStatusText = "새 버전 있음 (v\(current) → v\(latest))"
+                    vm.updateStatusText = L10n.t(
+                        "새 버전 있음 (v\(current) → v\(latest))",
+                        "Update available (v\(current) → v\(latest))"
+                    )
                 case .upToDate(let current, _):
                     vm.availableUpdateVersion = nil
                     vm.availableUpdateURL = nil
                     if !silent {
-                        vm.updateStatusText = "최신 버전입니다 (v\(current))"
+                        vm.updateStatusText = L10n.t("최신 버전입니다 (v\(current))", "Up to date (v\(current))")
                     }
                 case .failed(let msg):
                     if !silent {

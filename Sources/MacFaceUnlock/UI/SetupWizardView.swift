@@ -39,21 +39,37 @@ struct SetupWizardView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text("MacFaceUnlock")
                     .font(.headline)
-                Text("macOS 로컬 얼굴 인식 잠금 해제 설정")
+                Text(L10n.t("macOS 로컬 얼굴 인식 잠금 해제 설정", "Local face-recognition unlock setup for macOS"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
             Spacer()
 
+            Picker(
+                "",
+                selection: Binding(
+                    get: { vm.language },
+                    set: { vm.setLanguage($0) }
+                )
+            ) {
+                ForEach(AppLanguage.allCases) { lang in
+                    Text(lang.shortLabel).tag(lang)
+                }
+            }
+            .pickerStyle(.segmented)
+            .frame(width: 112)
+            .controlSize(.small)
+
             HStack(spacing: 6) {
                 ForEach(WizardStep.allCases) { step in
                     Circle()
                         .fill(step == vm.currentStep ? Color.primary : (step.rawValue < vm.currentStep.rawValue ? Color.primary.opacity(0.45) : Color.secondary.opacity(0.25)))
                         .frame(width: 7, height: 7)
-                        .accessibilityLabel("\(step.title) 단계")
+                        .accessibilityLabel(step.title)
                 }
             }
+            .padding(.leading, 6)
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 16)
@@ -112,7 +128,7 @@ struct SetupWizardView: View {
     private var footerBar: some View {
         HStack {
             if vm.currentStep != .welcome {
-                Button("이전") {
+                Button(L10n.t("이전", "Back")) {
                     if reduceMotion {
                         vm.goBack()
                     } else {
@@ -131,7 +147,11 @@ struct SetupWizardView: View {
             Spacer()
 
             if vm.currentStep != .finish {
-                Button(vm.currentStep == .welcome ? "시작하기" : "다음") {
+                Button(
+                    vm.currentStep == .welcome
+                        ? L10n.t("시작하기", "Get Started")
+                        : L10n.t("다음", "Next")
+                ) {
                     if reduceMotion {
                         vm.goNext()
                     } else {
@@ -141,7 +161,7 @@ struct SetupWizardView: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(vm.isBusy)
             } else {
-                Button("창 닫기 (메뉴 막대에서 유지)") {
+                Button(L10n.t("창 닫기 (메뉴 막대에서 유지)", "Close (Keep in Menu Bar)")) {
                     NSApp.keyWindow?.close()
                 }
                 .buttonStyle(.borderedProminent)
@@ -157,18 +177,44 @@ struct SetupWizardView: View {
 private struct WelcomeStepView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("터미널 없이 5단계로 설정합니다.")
+            Text(L10n.t("터미널 없이 5단계로 설정합니다.", "Set up in 5 simple steps — no terminal required."))
                 .font(.title2.weight(.semibold))
 
-            Text("Touch ID가 없는 MacBook Neo, 구형 MacBook, 클램셸(외부 모니터) 환경에서 전면 카메라와 Apple Vision만으로 로컬 잠금 해제를 구성합니다.")
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Text(
+                L10n.t(
+                    "Touch ID가 없는 Mac, 구형 MacBook, 클램셸(외부 모니터) 환경에서 전면 카메라와 Apple Vision만으로 로컬 잠금 해제를 구성합니다.",
+                    "Configure local face-recognition unlock using only your webcam and Apple Vision — designed for Touch ID-less Macs and external display setups."
+                )
+            )
+            .font(.body)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
 
             VStack(alignment: .leading, spacing: 10) {
-                InfoRow(icon: "lock.shield", title: "100% 로컬 처리", detail: "Python/OpenCV 없이 Swift·Apple 프레임워크만 사용하며 영상은 저장·전송되지 않습니다.")
-                InfoRow(icon: "key", title: "암호화 저장", detail: "얼굴 특징 벡터는 AES-256-GCM, 암호는 Keychain(WhenUnlockedThisDeviceOnly)에 저장합니다.")
-                InfoRow(icon: "exclamationmark.circle", title: "보안 한계 안내", detail: "2D 웹캠 기반 프로토타입 휴리스틱이며, FileVault 부팅 전·완전 로그아웃 상태에서는 동작하지 않습니다.")
+                InfoRow(
+                    icon: "lock.shield",
+                    title: L10n.t("100% 로컬 처리", "100% Local Processing"),
+                    detail: L10n.t(
+                        "Python/OpenCV 없이 Swift·Apple 프레임워크만 사용하며 영상은 저장·전송되지 않습니다.",
+                        "Pure Swift & Apple Frameworks — no Python/OpenCV, no frames saved or uploaded."
+                    )
+                )
+                InfoRow(
+                    icon: "key",
+                    title: L10n.t("암호화 저장", "Encrypted Storage"),
+                    detail: L10n.t(
+                        "얼굴 특징 벡터는 AES-256-GCM, 암호는 Keychain(WhenUnlockedThisDeviceOnly)에 저장합니다.",
+                        "Facial descriptor is encrypted with AES-256-GCM; password is stored in macOS Keychain (WhenUnlockedThisDeviceOnly)."
+                    )
+                )
+                InfoRow(
+                    icon: "exclamationmark.circle",
+                    title: L10n.t("보안 한계 안내", "Security Limitations"),
+                    detail: L10n.t(
+                        "2D 웹캠 기반 프로토타입 휴리스틱이며, FileVault 부팅 전·완전 로그아웃 상태에서는 동작하지 않습니다.",
+                        "2D webcam heuristic prototype. Does not work before FileVault boot or after full logout."
+                    )
+                )
             }
             .padding(.top, 4)
         }
@@ -201,41 +247,46 @@ private struct PermissionsStepView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("필수 권한 확인")
+            Text(L10n.t("필수 권한 확인", "Permissions"))
                 .font(.title2.weight(.semibold))
-            Text("카메라와 손쉬운 사용(Accessibility) 권한이 모두 허용되어야 자동 잠금 해제가 동작합니다.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
+            Text(
+                L10n.t(
+                    "카메라와 손쉬운 사용(Accessibility) 권한이 모두 허용되어야 자동 잠금 해제가 동작합니다.",
+                    "Both Camera and Accessibility permissions are required for automatic unlock."
+                )
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
 
             VStack(spacing: 12) {
                 PermissionCard(
-                    title: "카메라",
-                    subtitle: "로컬 얼굴 특징 등록 및 검증 (자동 종료)",
+                    title: L10n.t("카메라", "Camera"),
+                    subtitle: L10n.t("로컬 얼굴 특징 등록 및 검증 (자동 종료)", "Local face enrollment & matching (auto-closes)"),
                     statusText: vm.cameraStatusText,
                     isReady: vm.cameraAuthorized
                 ) {
-                    if vm.cameraStatusText == "미결정" {
-                        Button("권한 요청") { vm.requestCameraPermission() }
+                    if !vm.cameraAuthorized && vm.cameraStatusText == L10n.t("미결정", "Not Determined") {
+                        Button(L10n.t("권한 요청", "Request")) { vm.requestCameraPermission() }
                     }
-                    Button("설정 열기") { vm.openCameraSettings() }
+                    Button(L10n.t("설정 열기", "Open Settings")) { vm.openCameraSettings() }
                 }
 
                 PermissionCard(
-                    title: "손쉬운 사용 (Accessibility)",
-                    subtitle: "잠금 화면 비밀번호 유니코드 입력 및 Return 전송",
-                    statusText: vm.axTrusted ? "허용됨" : "미허용",
+                    title: L10n.t("손쉬운 사용 (Accessibility)", "Accessibility"),
+                    subtitle: L10n.t("잠금 화면 비밀번호 유니코드 입력 및 Return 전송", "Type password and press Return on the lock screen"),
+                    statusText: vm.axTrusted ? L10n.t("허용됨", "Allowed") : L10n.t("미허용", "Not Allowed"),
                     isReady: vm.axTrusted
                 ) {
-                    Button("Finder에서 앱 보기") { vm.revealAppInFinder() }
-                    Button("설정 열기") { vm.openAccessibilitySettings() }
+                    Button(L10n.t("Finder에서 앱 보기", "Reveal App")) { vm.revealAppInFinder() }
+                    Button(L10n.t("설정 열기", "Open Settings")) { vm.openAccessibilitySettings() }
                 }
             }
 
             HStack {
-                Button("권한 다시 확인") { vm.refreshStatus() }
+                Button(L10n.t("권한 다시 확인", "Re-check")) { vm.refreshStatus() }
                 Spacer()
                 if vm.allPermissionsReady {
-                    Label("모든 권한 준비 완료", systemImage: "checkmark.circle.fill")
+                    Label(L10n.t("모든 권한 준비 완료", "All permissions ready"), systemImage: "checkmark.circle.fill")
                         .font(.callout.weight(.medium))
                         .foregroundStyle(.primary)
                 }
@@ -287,23 +338,32 @@ private struct EnrollStepView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("얼굴 등록")
+            Text(L10n.t("얼굴 등록", "Enroll Face"))
                 .font(.title2.weight(.semibold))
-            Text("원 안에 얼굴을 맞추고 정면을 유지한 채 고개를 좌우로 살짝(2~5°) 움직여 주세요. 12개 정면 샘플이 AES-256-GCM으로 암호화 저장됩니다.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
+            Text(
+                L10n.t(
+                    "원 안에 얼굴을 맞추고 정면을 유지한 채 고개를 좌우로 살짝(2~5°) 움직여 주세요. 20개 정면 샘플이 AES-256-GCM으로 암호화 저장됩니다.",
+                    "Center your face inside the circle and gently turn 2–5°. Twenty frontal samples are encrypted with AES-256-GCM."
+                )
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
 
             CameraPreviewRingView(
                 session: vm.previewSession,
                 progress: vm.captureProgress,
                 faceDetected: vm.captureFaceDetected,
                 isSuccess: vm.captureSuccess || (vm.hasTemplate && !vm.isBusy),
-                hint: vm.isBusy ? vm.captureHint : (vm.lastEnrollSummary ?? (vm.hasTemplate ? "등록된 얼굴 템플릿이 있습니다." : "준비되면 아래 버튼을 눌러 시작하세요."))
+                hint: vm.isBusy
+                    ? vm.captureHint
+                    : (vm.lastEnrollSummary ?? (vm.hasTemplate
+                        ? L10n.t("등록된 얼굴 템플릿이 있습니다.", "Face template is enrolled.")
+                        : L10n.t("준비되면 아래 버튼을 눌러 시작하세요.", "Click below when you're ready.")))
             )
 
             HStack {
                 Spacer()
-                Button(vm.hasTemplate ? "다시 등록" : "얼굴 등록 시작") {
+                Button(vm.hasTemplate ? L10n.t("다시 등록", "Re-enroll") : L10n.t("얼굴 등록 시작", "Start Enrollment")) {
                     vm.runEnroll()
                 }
                 .buttonStyle(.borderedProminent)
@@ -313,7 +373,7 @@ private struct EnrollStepView: View {
             }
 
             if !vm.cameraAuthorized {
-                Text("먼저 [권한] 단계에서 카메라 권한을 허용해 주세요.")
+                Text(L10n.t("먼저 [권한] 단계에서 카메라 권한을 허용해 주세요.", "Allow Camera access in the Permissions step first."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -329,24 +389,31 @@ private struct PasswordStepView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("macOS 로그인 암호 저장")
+            Text(L10n.t("macOS 로그인 암호 저장", "Save macOS Password"))
                 .font(.title2.weight(.semibold))
-            Text("잠금 해제 시 입력할 macOS 암호를 Keychain(kSecAttrAccessibleWhenUnlockedThisDeviceOnly)에 저장합니다. 로그나 파일에는 절대 평문으로 기록되지 않습니다.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
+            Text(
+                L10n.t(
+                    "잠금 해제 시 입력할 macOS 암호를 Keychain(kSecAttrAccessibleWhenUnlockedThisDeviceOnly)에 저장합니다. 로그나 파일에는 절대 평문으로 기록되지 않습니다.",
+                    "Stores your macOS login password in Keychain (kSecAttrAccessibleWhenUnlockedThisDeviceOnly). Never written to logs or plaintext files."
+                )
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
 
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
-                    SecureField("macOS 로그인 암호", text: $vm.passwordInput)
+                    SecureField(L10n.t("macOS 로그인 암호", "macOS Login Password"), text: $vm.passwordInput)
                         .textFieldStyle(.roundedBorder)
                         .onSubmit { vm.savePassword() }
 
-                    Button("저장") { vm.savePassword() }
+                    Button(L10n.t("저장", "Save")) { vm.savePassword() }
                         .buttonStyle(.borderedProminent)
                 }
 
                 Label(
-                    vm.hasPassword ? "현재 Keychain에 암호가 저장되어 있습니다." : "저장된 암호가 없습니다. (dry-run 검증만 가능)",
+                    vm.hasPassword
+                        ? L10n.t("현재 Keychain에 암호가 저장되어 있습니다.", "Password is saved in Keychain.")
+                        : L10n.t("저장된 암호가 없습니다. (dry-run 검증만 가능)", "No password saved yet (dry-run testing only)."),
                     systemImage: vm.hasPassword ? "checkmark.circle.fill" : "circle"
                 )
                 .font(.caption)
@@ -365,7 +432,7 @@ private struct FinishStepView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("테스트 및 활성화")
+            Text(L10n.t("테스트 및 활성화", "Test & Activate"))
                 .font(.title2.weight(.semibold))
 
             if vm.isBusy || vm.previewSession != nil || vm.captureSuccess {
@@ -379,37 +446,45 @@ private struct FinishStepView: View {
             }
 
             Form {
-                Section("안전 검증") {
+                Section(L10n.t("안전 검증", "Safe Test")) {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("얼굴 검증 테스트 (dry-run)")
-                            Text(vm.lastVerifySummary ?? "키 입력 없이 카메라·특징 일치만 확인합니다.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            Text(L10n.t("얼굴 검증 테스트 (dry-run)", "Test Face Match (dry-run)"))
+                            Text(
+                                vm.lastVerifySummary
+                                    ?? L10n.t("키 입력 없이 카메라·특징 일치만 확인합니다.", "Checks camera & face matching without typing.")
+                            )
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("테스트") { vm.runDryRunVerify() }
+                        Button(L10n.t("테스트", "Run Test")) { vm.runDryRunVerify() }
                             .disabled(vm.isBusy || !vm.hasTemplate)
                     }
                 }
 
-                Section("자동 잠금 해제 · 시작 설정") {
+                Section(L10n.t("자동 잠금 해제 · 시작 설정", "Monitoring & Startup")) {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(vm.isListening ? "감시 중" : "중지됨")
-                            Text("잠금 후 화면 켜짐 또는 키보드·트랙패드 복귀 시 자동 검증합니다.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            Text(vm.isListening ? L10n.t("감시 중", "Monitoring") : L10n.t("중지됨", "Stopped"))
+                            Text(
+                                L10n.t(
+                                    "잠금 후 화면 켜짐 또는 키보드·트랙패드 복귀 시 자동 검증합니다.",
+                                    "Automatically verifies on display wake or input after lock."
+                                )
+                            )
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button(vm.isListening ? "중지" : "감시 시작") {
+                        Button(vm.isListening ? L10n.t("중지", "Stop") : L10n.t("감시 시작", "Start Monitoring")) {
                             vm.toggleListening()
                         }
                         .buttonStyle(.borderedProminent)
                     }
 
                     Toggle(
-                        "로그인 시 MacFaceUnlock 자동 실행",
+                        L10n.t("로그인 시 MacFaceUnlock 자동 실행", "Launch MacFaceUnlock at Login"),
                         isOn: Binding(
                             get: { vm.launchAtLogin },
                             set: { vm.setLaunchAtLogin($0) }
@@ -417,9 +492,9 @@ private struct FinishStepView: View {
                     )
                 }
 
-                Section("안전장치 · 업데이트 · 초기화") {
+                Section(L10n.t("안전장치 · 업데이트 · 초기화", "Safety, Updates & Reset")) {
                     HStack {
-                        Text("버전 v\(vm.currentVersion)")
+                        Text(L10n.t("버전 v\(vm.currentVersion)", "Version v\(vm.currentVersion)"))
                             .font(.callout)
                         if let text = vm.updateStatusText {
                             Text("· \(text)")
@@ -428,10 +503,14 @@ private struct FinishStepView: View {
                         }
                         Spacer()
                         if vm.availableUpdateVersion != nil {
-                            Button("다운로드 열기") { vm.openUpdatePage() }
+                            Button(L10n.t("다운로드 열기", "Open Release")) { vm.openUpdatePage() }
                                 .buttonStyle(.borderedProminent)
                         } else {
-                            Button(vm.isCheckingUpdate ? "확인 중..." : "업데이트 확인") {
+                            Button(
+                                vm.isCheckingUpdate
+                                    ? L10n.t("확인 중...", "Checking...")
+                                    : L10n.t("업데이트 확인", "Check Updates")
+                            ) {
                                 vm.checkForUpdates(silent: false)
                             }
                             .disabled(vm.isCheckingUpdate)
@@ -439,11 +518,16 @@ private struct FinishStepView: View {
                     }
 
                     HStack {
-                        Text("연속 실패: \(vm.guardState.consecutiveFailures) / \(GuardState.maxConsecutiveFailures)")
-                            .font(.callout)
+                        Text(
+                            L10n.t(
+                                "연속 실패: \(vm.guardState.consecutiveFailures) / \(GuardState.maxConsecutiveFailures)",
+                                "Failures: \(vm.guardState.consecutiveFailures) / \(GuardState.maxConsecutiveFailures)"
+                            )
+                        )
+                        .font(.callout)
                         Spacer()
-                        Button("쿨다운 해제") { vm.clearLockout() }
-                        Button("전체 삭제", role: .destructive) { vm.resetAll() }
+                        Button(L10n.t("쿨다운 해제", "Clear Cooldown")) { vm.clearLockout() }
+                        Button(L10n.t("전체 삭제", "Reset All"), role: .destructive) { vm.resetAll() }
                     }
                 }
             }

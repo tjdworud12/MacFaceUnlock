@@ -5,7 +5,7 @@ struct MacFaceUnlockApp: App {
     @State private var vm = AppViewModel()
 
     var body: some Scene {
-        Window("MacFaceUnlock 설정", id: "wizard") {
+        Window(L10n.t("MacFaceUnlock 설정", "MacFaceUnlock Setup"), id: "wizard") {
             SetupWizardView(vm: vm)
         }
         .windowResizability(.contentSize)
