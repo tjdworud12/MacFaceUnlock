@@ -191,6 +191,13 @@ func runVerify(dryRun: Bool, timeoutSeconds: TimeInterval) -> Int32 {
         return 3
     }
 
+    // Final authoritative safety gate: if the user unlocked manually during the 1.5s face scan
+    // (or invoked verify while unlocked), NEVER type the password into an active app window.
+    guard LockWakeMonitor.isSessionActuallyLocked() else {
+        fputs("✗ 키 입력 중단: 현재 화면이 잠겨 있지 않습니다. (평문 오입력 방지)\n", stderr)
+        return 6
+    }
+
     let injector = UnlockInjector()
     do {
         try injector.typePasswordAndSubmit(password)

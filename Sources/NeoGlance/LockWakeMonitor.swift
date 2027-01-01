@@ -21,6 +21,15 @@ final class LockWakeMonitor {
 
     private static let anyInputEvent = CGEventType(rawValue: UInt32.max)!
 
+    /// Authoritative macOS WindowServer check — never trust cached notification booleans alone
+    /// before firing camera verification or injecting a password with CGEvent.
+    static func isSessionActuallyLocked() -> Bool {
+        guard let dict = CGSessionCopyCurrentDictionary() as? [String: Any] else {
+            return false
+        }
+        return (dict["CGSSessionScreenIsLocked"] as? Bool) == true
+    }
+
     init(dryRun: Bool, onStatusChange: ((String) -> Void)? = nil) {
         self.dryRun = dryRun
         self.onStatusChange = onStatusChange
@@ -133,7 +142,9 @@ final class LockWakeMonitor {
     }
 
     private func pollLockWakeSignals() {
-        guard isScreenLocked else {
+        // Self-heal if `screenIsUnlocked` notification was ever missed.
+        guard Self.isSessionActuallyLocked() else {
+            isScreenLocked = false
             stopLockMonitorTimer()
             return
         }
@@ -160,7 +171,12 @@ final class LockWakeMonitor {
 
     private func handleTrigger(source: String) {
         let now = Date()
-        guard isScreenLocked || dryRun else { return }
+        let actuallyLocked = Self.isSessionActuallyLocked()
+        isScreenLocked = actuallyLocked
+        guard actuallyLocked || dryRun else {
+            emit("트리거 무시(\(source)): 현재 화면 잠금 상태가 아님")
+            return
+        }
         guard !isVerifying else { return }
         guard now.timeIntervalSince(lastTriggerAt) >= 8.0 else { return }
 
