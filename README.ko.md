@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/banner.jpg" alt="MacFaceUnlock" width="100%">
+</p>
+
 # MacFaceUnlock
 
 [English](README.md) | **한국어**
