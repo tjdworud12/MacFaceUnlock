@@ -108,6 +108,7 @@ final class LockWakeMonitor {
 
     private func emit(_ msg: String) {
         print("[listener] \(msg)")
+        AppLogger.shared.log(category: "listener", msg)
         onStatusChange?(msg)
     }
 

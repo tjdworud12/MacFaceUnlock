@@ -481,10 +481,11 @@ final class AppViewModel {
                     switch result {
                     case let .failure(err):
                         let detail = err.localizedDescription
-                        fputs("[trusted-network] \(detail)\n", stderr)
+                        AppLogger.shared.log(category: "trusted-network", detail, toStderr: true)
                         vm.statusMessage = ""
                         vm.errorMessage = detail
                     case let .success(res):
+                        AppLogger.shared.log(category: "trusted-network", "added trusted network (\(res.added.label))")
                         vm.trustedNetworkEnabled = res.config.enabled
                         vm.trustedNetworkEntries = res.config.entries
                         vm.lastNetworkSkipReason = nil
@@ -496,7 +497,7 @@ final class AppViewModel {
                 }
             } catch {
                 await MainActor.run {
-                    fputs("[trusted-network] \(error.localizedDescription)\n", stderr)
+                    AppLogger.shared.log(category: "trusted-network", error.localizedDescription, toStderr: true)
                     vm.statusMessage = ""
                     vm.errorMessage = error.localizedDescription
                 }

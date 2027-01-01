@@ -172,7 +172,11 @@ public final class TrustedNetworkStore: @unchecked Sendable {
             let cfg = try decoder.decode(TrustedNetworkConfig.self, from: data)
             return .success(cfg)
         } catch {
-            fputs("[trusted-network] failed to load \(fileURL.lastPathComponent): \(error.localizedDescription)\n", stderr)
+            AppLogger.shared.log(
+                category: "trusted-network",
+                "failed to load \(fileURL.lastPathComponent): \(error.localizedDescription)",
+                toStderr: true
+            )
             return .failure(error)
         }
     }

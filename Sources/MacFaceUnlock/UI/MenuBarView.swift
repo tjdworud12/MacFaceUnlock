@@ -56,6 +56,21 @@ struct MenuBarView: View {
                 NSApp.activate(ignoringOtherApps: true)
             }
 
+            Button(L10n.t("진단 로그 폴더 열기", "Open Diagnostic Logs")) {
+                let logURL = AppLogger.shared.logFileURL
+                if FileManager.default.fileExists(atPath: logURL.path) {
+                    NSWorkspace.shared.activateFileViewerSelecting([logURL])
+                } else {
+                    let dir = logURL.deletingLastPathComponent()
+                    try? FileManager.default.createDirectory(
+                        at: dir,
+                        withIntermediateDirectories: true,
+                        attributes: [.posixPermissions: 0o700]
+                    )
+                    NSWorkspace.shared.open(dir)
+                }
+            }
+
             if let latest = vm.availableUpdateVersion {
                 Button(L10n.t("새 버전 v\(latest) 다운로드 열기", "Download v\(latest)")) {
                     vm.openUpdatePage()

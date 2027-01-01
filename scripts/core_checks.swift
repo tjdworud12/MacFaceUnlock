@@ -200,6 +200,23 @@ private func runTests() throws {
     expect(state.isBlocked().blocked, "2 consecutive failures block")
     state.clearLockout()
     expect(!state.isBlocked().blocked, "clearLockout unblocks")
+
+    // 11. AppLogger permissions, newline collapsing, and rotation
+    let logURL = tempDir.appendingPathComponent("logger-test/app.log")
+    let logger = AppLogger(logFileURL: logURL, maxBytes: 1024)
+    logger.log(category: "trusted-network", "first\nsecond\rthird")
+    let firstLog = try String(contentsOf: logURL, encoding: .utf8)
+    expect(firstLog.contains("[trusted-network] first | second third"), "AppLogger collapses newlines cleanly")
+    let logAttrs = try FileManager.default.attributesOfItem(atPath: logURL.path)
+    let logPerms = (logAttrs[.posixPermissions] as? NSNumber)?.intValue
+    expect(logPerms == 0o600, "AppLogger creates owner-only 0600 log file")
+    let pad = String(repeating: "a", count: 300)
+    for i in 0..<6 {
+        logger.log(category: "rotate", "row-\(i)-\(pad)")
+    }
+    expect(FileManager.default.fileExists(atPath: logger.backupLogFileURL.path), "AppLogger rotates log file to .1")
+    let rotatedCurrent = try String(contentsOf: logURL, encoding: .utf8)
+    expect(rotatedCurrent.contains("row-5-"), "AppLogger keeps latest entry after rotation")
 }
 
 @main
