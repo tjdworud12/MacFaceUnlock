@@ -14,7 +14,7 @@ struct GuardState: Codable {
 
     static var appSupportDirectory: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        return base.appendingPathComponent("NeoGlance", isDirectory: true)
+        return base.appendingPathComponent("MacFaceUnlock", isDirectory: true)
     }
 
     static var stateFileURL: URL {
@@ -80,7 +80,7 @@ struct GuardState: Codable {
             return (true, "쿨다운 중 (남은 시간: \(remaining)초). 연속 실패로 자동 비활성화됨.")
         }
         if disabled {
-            return (true, "연속 실패 \(Self.maxConsecutiveFailures)회로 자동 비활성화됨. `NeoGlance reset --clear-lockout` 또는 재등록이 필요함.")
+            return (true, "연속 실패 \(Self.maxConsecutiveFailures)회로 자동 비활성화됨. `MacFaceUnlock reset --clear-lockout` 또는 재등록이 필요함.")
         }
         return (false, nil)
     }

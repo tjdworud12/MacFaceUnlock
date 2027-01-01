@@ -17,7 +17,7 @@ final class LockWakeMonitor {
     private var monitorTimer: DispatchSourceTimer?
     private var wsObservers: [NSObjectProtocol] = []
     private var distObservers: [NSObjectProtocol] = []
-    private let queue = DispatchQueue(label: "com.neoglance.listener")
+    private let queue = DispatchQueue(label: "com.macfaceunlock.listener")
 
     private static let anyInputEvent = CGEventType(rawValue: UInt32.max)!
 

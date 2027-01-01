@@ -1,17 +1,17 @@
 import AppKit
 import SwiftUI
 
-struct NeoGlanceApp: App {
+struct MacFaceUnlockApp: App {
     @State private var vm = AppViewModel()
 
     var body: some Scene {
-        Window("NeoGlance 설정", id: "wizard") {
+        Window("MacFaceUnlock 설정", id: "wizard") {
             SetupWizardView(vm: vm)
         }
         .windowResizability(.contentSize)
 
         MenuBarExtra(
-            "NeoGlance",
+            "MacFaceUnlock",
             systemImage: vm.isListening ? "lock.open.display" : "viewfinder"
         ) {
             MenuBarView(vm: vm)

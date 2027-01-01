@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# NeoGlance 무료 배포용 릴리즈 패키징 스크립트 (GitHub Releases 업로드용 ZIP 생성)
+# MacFaceUnlock 무료 배포용 릴리즈 패키징 스크립트 (GitHub Releases 업로드용 ZIP 생성)
 # 사용법:
 #   ./scripts/package_release.sh            # 기본 버전 0.2.0
 #   VERSION=0.2.1 ./scripts/package_release.sh
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="${VERSION:-0.2.2}"
+VERSION="${VERSION:-0.3.0}"
 ARCH="$(uname -m)"
 DIST_DIR="$PROJECT_DIR/dist"
-APP_BUNDLE="$DIST_DIR/NeoGlance.app"
-ZIP_NAME="NeoGlance-${VERSION}-macOS-${ARCH}.zip"
+APP_BUNDLE="$DIST_DIR/MacFaceUnlock.app"
+ZIP_NAME="MacFaceUnlock-${VERSION}-macOS-${ARCH}.zip"
 ZIP_PATH="$DIST_DIR/$ZIP_NAME"
 
 VERSION="$VERSION" "$PROJECT_DIR/scripts/build_and_sign.sh"

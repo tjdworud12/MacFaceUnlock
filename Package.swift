@@ -2,17 +2,17 @@
 import PackageDescription
 
 let package = Package(
-    name: "NeoGlance",
+    name: "MacFaceUnlock",
     platforms: [
         .macOS(.v14)
     ],
     products: [
-        .executable(name: "NeoGlance", targets: ["NeoGlance"])
+        .executable(name: "MacFaceUnlock", targets: ["MacFaceUnlock"])
     ],
     targets: [
         .executableTarget(
-            name: "NeoGlance",
-            path: "Sources/NeoGlance",
+            name: "MacFaceUnlock",
+            path: "Sources/MacFaceUnlock",
             linkerSettings: [
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("Vision"),

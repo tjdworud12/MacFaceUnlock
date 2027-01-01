@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>com.neoglance.agent</string>
+  <string>com.macfaceunlock.agent</string>
 
   <!-- 기본 비활성 템플릿: 수동 로드(launchctl bootstrap) 전까지 자동 실행되지 않음 -->
   <key>Disabled</key>
@@ -16,15 +16,15 @@
   <!-- 실제 사용자 홈 경로로 수정 후 사용 -->
   <key>ProgramArguments</key>
   <array>
-    <string>/Users/REPLACE_WITH_YOUR_USER/Projects/NeoGlance/dist/NeoGlance.app/Contents/MacOS/NeoGlance</string>
+    <string>/Users/REPLACE_WITH_YOUR_USER/Projects/MacFaceUnlock/dist/MacFaceUnlock.app/Contents/MacOS/MacFaceUnlock</string>
     <string>listen</string>
     <string>--dry-run</string>
   </array>
 
   <key>StandardOutPath</key>
-  <string>/tmp/neoglance.stdout.log</string>
+  <string>/tmp/macfaceunlock.stdout.log</string>
   <key>StandardErrorPath</key>
-  <string>/tmp/neoglance.stderr.log</string>
+  <string>/tmp/macfaceunlock.stderr.log</string>
 
   <key>ProcessType</key>
   <string>Interactive</string>

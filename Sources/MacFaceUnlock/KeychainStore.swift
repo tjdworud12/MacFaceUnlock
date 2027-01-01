@@ -25,7 +25,7 @@ enum KeychainError: LocalizedError {
 /// the strict accessibility attribute instead of weakening storage to disk plaintext
 /// or an always-readable keychain class. See README.md for details.
 final class KeychainStore {
-    static let serviceName = "com.neoglance.local"
+    static let serviceName = "com.macfaceunlock.local"
     static let passwordAccount = "login-password"
     static let templateKeyAccount = "face-template-aes-key"
 

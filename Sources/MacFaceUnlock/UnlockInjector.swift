@@ -10,7 +10,7 @@ enum UnlockInjectorError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .accessibilityNotGranted:
-            return "손쉬운 사용(Accessibility) 권한이 없습니다. 시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용에서 NeoGlance를 허용하세요."
+            return "손쉬운 사용(Accessibility) 권한이 없습니다. 시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용에서 MacFaceUnlock를 허용하세요."
         case .eventSourceCreationFailed:
             return "CGEventSource 생성에 실패했습니다."
         case .eventCreationFailed:

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# NeoGlance 로컬 빌드 + 최소 .app 번들 포장 + self-signed 서명 스크립트
+# MacFaceUnlock 로컬 빌드 + 최소 .app 번들 포장 + self-signed 서명 스크립트
 # 사용법:
 #   ./scripts/build_and_sign.sh                  # ad-hoc(-) 서명
-#   SIGN_IDENTITY="NeoGlance Local" ./scripts/build_and_sign.sh
+#   SIGN_IDENTITY="MacFaceUnlock Local" ./scripts/build_and_sign.sh
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-APP_NAME="NeoGlance"
-VERSION="${VERSION:-0.2.2}"
+APP_NAME="MacFaceUnlock"
+VERSION="${VERSION:-0.3.0}"
 DIST_DIR="$PROJECT_DIR/dist"
 APP_BUNDLE="$DIST_DIR/$APP_NAME.app"
 CONTENTS_DIR="$APP_BUNDLE/Contents"
@@ -38,11 +38,11 @@ cat > "$CONTENTS_DIR/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
   <key>CFBundleExecutable</key>
-  <string>NeoGlance</string>
+  <string>MacFaceUnlock</string>
   <key>CFBundleIdentifier</key>
-  <string>com.neoglance.local</string>
+  <string>com.macfaceunlock.local</string>
   <key>CFBundleName</key>
-  <string>NeoGlance</string>
+  <string>MacFaceUnlock</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>

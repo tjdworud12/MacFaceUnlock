@@ -17,7 +17,7 @@ enum CameraVerifierError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .cameraPermissionDenied:
-            return "카메라 접근 권한이 거부되었습니다. 시스템 설정 > 개인정보 보호 및 보안 > 카메라에서 NeoGlance(또는 터미널)를 허용하세요."
+            return "카메라 접근 권한이 거부되었습니다. 시스템 설정 > 개인정보 보호 및 보안 > 카메라에서 MacFaceUnlock(또는 터미널)를 허용하세요."
         case .cameraPermissionNotDetermined:
             return "카메라 권한 확인에 실패했습니다."
         case .noCameraDevice:
@@ -80,8 +80,8 @@ struct CameraProgress: Sendable {
 /// 2. 2D webcam yaw-delta liveness only deters static single-photo spoofing (basic 1st-layer mitigation).
 ///    It can still be bypassed by recorded video or 3D masks.
 final class CameraFaceVerifier: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
-    private let sessionQueue = DispatchQueue(label: "com.neoglance.camera.session")
-    private let sampleQueue = DispatchQueue(label: "com.neoglance.camera.sample")
+    private let sessionQueue = DispatchQueue(label: "com.macfaceunlock.camera.session")
+    private let sampleQueue = DispatchQueue(label: "com.macfaceunlock.camera.sample")
 
     private var captureSession: AVCaptureSession?
     private var isProcessingFrame = false

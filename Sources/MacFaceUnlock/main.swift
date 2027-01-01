@@ -14,14 +14,14 @@ private func readPasswordSecurely(prompt: String) -> String? {
 
 private func printUsage() {
     let usage = """
-    NeoGlance — MacBook Neo용 로컬 얼굴 인식 잠금 해제 프로토타입 (Swift + Apple Frameworks)
+    MacFaceUnlock — MacBook Neo용 로컬 얼굴 인식 잠금 해제 프로토타입 (Swift + Apple Frameworks)
 
     사용법:
-      NeoGlance enroll                 얼굴 등록 + macOS 로그인 비밀번호 Keychain 저장
-      NeoGlance verify [--dry-run]     1회 얼굴 검증 (--dry-run 시 키 입력 생략)
-      NeoGlance listen [--dry-run]     NSWorkspace 깨어남/잠금 이벤트 리스너 상주 모드
-      NeoGlance status                 등록/권한/실패 카운터/쿨다운 상태 출력
-      NeoGlance reset [--clear-lockout | --keep-password]
+      MacFaceUnlock enroll                 얼굴 등록 + macOS 로그인 비밀번호 Keychain 저장
+      MacFaceUnlock verify [--dry-run]     1회 얼굴 검증 (--dry-run 시 키 입력 생략)
+      MacFaceUnlock listen [--dry-run]     NSWorkspace 깨어남/잠금 이벤트 리스너 상주 모드
+      MacFaceUnlock status                 등록/권한/실패 카운터/쿨다운 상태 출력
+      MacFaceUnlock reset [--clear-lockout | --keep-password]
                                        잠금해제 쿨다운 초기화 또는 전체 데이터 삭제
 
     옵션:
@@ -60,7 +60,7 @@ private func runStatus() {
 
     let axTrusted = UnlockInjector.isAccessibilityTrusted(prompt: false)
 
-    print("=== NeoGlance 상태 ===")
+    print("=== MacFaceUnlock 상태 ===")
     print("얼굴 템플릿(AES-GCM): \(templateStore.hasTemplate ? "등록됨" : "미등록")")
     print("Keychain 비밀번호: \(keychain.hasPassword() ? "저장됨 (WhenUnlockedThisDeviceOnly)" : "미저장")")
     print("카메라 권한: \(camLabel)")
@@ -182,7 +182,7 @@ func runVerify(dryRun: Bool, timeoutSeconds: TimeInterval) -> Int32 {
     let password: String
     do {
         guard let loaded = try keychain.loadPassword() else {
-            fputs("✗ Keychain에 저장된 비밀번호가 없습니다. `NeoGlance enroll`을 다시 실행하세요.\n", stderr)
+            fputs("✗ Keychain에 저장된 비밀번호가 없습니다. `MacFaceUnlock enroll`을 다시 실행하세요.\n", stderr)
             return 3
         }
         password = loaded
@@ -254,7 +254,7 @@ setbuf(stderr, nil)
 let rawArgs = Array(CommandLine.arguments.dropFirst()).filter { !$0.hasPrefix("-psn_") }
 
 if rawArgs.isEmpty || rawArgs.first == "gui" {
-    NeoGlanceApp.main()
+    MacFaceUnlockApp.main()
     exit(0)
 }
 

@@ -1,4 +1,4 @@
-# NeoGlance
+# MacFaceUnlock
 
 Touch ID가 없는 Mac, 구형 MacBook, 클램셸(외부 모니터) 등 **일반 macOS 환경**을 위한 경량 로컬 얼굴 인식 잠금 해제 유틸리티 및 설정 마법사입니다.
 
@@ -23,15 +23,15 @@ Touch ID가 없는 Mac, 구형 MacBook, 클램셸(외부 모니터) 등 **일반
 
 ## 설치 및 실행 (macOS Apple Silicon)
 
-1. [Releases](https://github.com/tjdworud12/NeoGlance/releases)에서 최신 `NeoGlance-*-macOS-arm64.zip` 다운로드 후 압축 해제
-2. `NeoGlance.app`을 `/Applications` 폴더로 이동
+1. [Releases](https://github.com/tjdworud12/MacFaceUnlock/releases)에서 최신 `MacFaceUnlock-*-macOS-arm64.zip` 다운로드 후 압축 해제
+2. `MacFaceUnlock.app`을 `/Applications` 폴더로 이동
 3. 무료 배포(ad-hoc 서명) 특성상 첫 실행 시 *"확인되지 않은 개발자"* 경고가 뜨면 아래 중 하나 수행:
    - `시스템 설정 > 개인정보 보호 및 보안` 하단 **[그래도 열기]** 클릭
    - 또는 터미널 1줄:
      ```bash
-     xattr -dr com.apple.quarantine /Applications/NeoGlance.app
+     xattr -dr com.apple.quarantine /Applications/MacFaceUnlock.app
      ```
-4. `NeoGlance.app`을 실행해 **5단계 설정 마법사**를 따라 진행:
+4. `MacFaceUnlock.app`을 실행해 **5단계 설정 마법사**를 따라 진행:
    - **카메라** 및 **손쉬운 사용(Accessibility)** 권한 허용
    - 원형 가이드 안에서 얼굴 등록 (정면 유지 후 살짝 2~5° 움직임)
    - macOS 로그인 암호 Keychain 저장 (건너뛰기 시 `dry-run` 검증만 가능)
@@ -54,14 +54,14 @@ Touch ID가 없는 Mac, 구형 MacBook, 클램셸(외부 모니터) 등 **일반
 요구 사항: macOS 14+, Swift 5.9+ (Xcode 또는 Command Line Tools)
 
 ```bash
-git clone https://github.com/tjdworud12/NeoGlance.git
-cd NeoGlance
+git clone https://github.com/tjdworud12/MacFaceUnlock.git
+cd MacFaceUnlock
 chmod +x scripts/build_and_sign.sh scripts/package_release.sh
 
-# 빌드 및 서명 -> dist/NeoGlance.app
+# 빌드 및 서명 -> dist/MacFaceUnlock.app
 ./scripts/build_and_sign.sh
 
-# 배포용 ZIP + SHA-256 생성 -> dist/NeoGlance-<version>-macOS-arm64.zip
+# 배포용 ZIP + SHA-256 생성 -> dist/MacFaceUnlock-<version>-macOS-arm64.zip
 VERSION=0.2.0 ./scripts/package_release.sh
 ```
 

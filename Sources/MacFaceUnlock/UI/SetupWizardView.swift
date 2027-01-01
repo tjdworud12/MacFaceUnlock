@@ -37,7 +37,7 @@ struct SetupWizardView: View {
                 .foregroundStyle(.primary)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text("NeoGlance")
+                Text("MacFaceUnlock")
                     .font(.headline)
                 Text("macOS 로컬 얼굴 인식 잠금 해제 설정")
                     .font(.caption)
@@ -414,7 +414,7 @@ private struct FinishStepView: View {
                     }
 
                     Toggle(
-                        "로그인 시 NeoGlance 자동 실행",
+                        "로그인 시 MacFaceUnlock 자동 실행",
                         isOn: Binding(
                             get: { vm.launchAtLogin },
                             set: { vm.setLaunchAtLogin($0) }

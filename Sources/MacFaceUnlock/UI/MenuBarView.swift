@@ -6,7 +6,7 @@ struct MenuBarView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(vm.isListening ? "NeoGlance · 감시 중" : "NeoGlance · 대기 중")
+            Text(vm.isListening ? "MacFaceUnlock · 감시 중" : "MacFaceUnlock · 대기 중")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
 

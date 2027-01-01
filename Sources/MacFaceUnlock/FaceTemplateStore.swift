@@ -10,7 +10,7 @@ enum FaceTemplateError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingTemplate:
-            return "등록된 얼굴 템플릿이 없습니다. 먼저 `NeoGlance enroll`을 실행하세요."
+            return "등록된 얼굴 템플릿이 없습니다. 먼저 `MacFaceUnlock enroll`을 실행하세요."
         case .missingKey:
             return "Keychain에 템플릿 암호화 키가 없습니다. 재등록이 필요합니다."
         case .emptySamples:

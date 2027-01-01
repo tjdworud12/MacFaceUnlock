@@ -9,14 +9,14 @@ enum UpdateCheckResult: Sendable {
 /// Checks GitHub Releases API for newer versions without any custom backend server.
 /// Uses unauthenticated requests (60 req/hr/IP); automatic silent checks ignore network/rate-limit errors.
 final class UpdateChecker: Sendable {
-    static let latestReleaseAPI = URL(string: "https://api.github.com/repos/tjdworud12/NeoGlance/releases/latest")!
-    static let fallbackReleasesPage = URL(string: "https://github.com/tjdworud12/NeoGlance/releases")!
+    static let latestReleaseAPI = URL(string: "https://api.github.com/repos/tjdworud12/MacFaceUnlock/releases/latest")!
+    static let fallbackReleasesPage = URL(string: "https://github.com/tjdworud12/MacFaceUnlock/releases")!
 
     static var currentVersion: String {
         if let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String, !v.isEmpty {
             return v
         }
-        return "0.2.2"
+        return "0.3.0"
     }
 
     private struct GitHubReleaseResponse: Decodable {
@@ -28,7 +28,7 @@ final class UpdateChecker: Sendable {
         var req = URLRequest(url: Self.latestReleaseAPI)
         req.timeoutInterval = 8
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        req.setValue("NeoGlance/\(currentVersion)", forHTTPHeaderField: "User-Agent")
+        req.setValue("MacFaceUnlock/\(currentVersion)", forHTTPHeaderField: "User-Agent")
 
         do {
             let (data, response) = try await URLSession.shared.data(for: req)
