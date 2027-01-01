@@ -8,6 +8,7 @@ set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="NeoGlance"
+VERSION="${VERSION:-0.2.2}"
 DIST_DIR="$PROJECT_DIR/dist"
 APP_BUNDLE="$DIST_DIR/$APP_NAME.app"
 CONTENTS_DIR="$APP_BUNDLE/Contents"
@@ -25,13 +26,13 @@ if [[ ! -x "$BIN_PATH" ]]; then
   exit 1
 fi
 
-echo "[2/4] 최소 .app 번들 생성 (TCC 카메라 권한용 Info.plist 포함)"
+echo "[2/4] 최소 .app 번들 생성 (TCC 카메라 권한용 Info.plist 포함, v${VERSION})"
 rm -rf "$APP_BUNDLE"
 mkdir -p "$MACOS_DIR"
 cp "$BIN_PATH" "$MACOS_DIR/$APP_NAME"
 chmod +x "$MACOS_DIR/$APP_NAME"
 
-cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
+cat > "$CONTENTS_DIR/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -45,9 +46,9 @@ cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>0.2.1</string>
+  <string>${VERSION}</string>
   <key>CFBundleVersion</key>
-  <string>2</string>
+  <string>${VERSION}</string>
   <key>LSUIElement</key>
   <true/>
   <key>NSCameraUsageDescription</key>

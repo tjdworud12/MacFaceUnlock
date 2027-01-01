@@ -422,7 +422,28 @@ private struct FinishStepView: View {
                     )
                 }
 
-                Section("안전장치 · 초기화") {
+                Section("안전장치 · 업데이트 · 초기화") {
+                    HStack {
+                        Text("버전 v\(vm.currentVersion)")
+                            .font(.callout)
+                        if let text = vm.updateStatusText {
+                            Text("· \(text)")
+                                .font(.caption)
+                                .foregroundStyle(vm.availableUpdateVersion != nil ? .primary : .secondary)
+                        }
+                        Spacer()
+                        if vm.availableUpdateVersion != nil {
+                            Button("다운로드 열기") { vm.openUpdatePage() }
+                                .buttonStyle(.borderedProminent)
+                                .tint(.primary)
+                        } else {
+                            Button(vm.isCheckingUpdate ? "확인 중..." : "업데이트 확인") {
+                                vm.checkForUpdates(silent: false)
+                            }
+                            .disabled(vm.isCheckingUpdate)
+                        }
+                    }
+
                     HStack {
                         Text("연속 실패: \(vm.guardState.consecutiveFailures) / \(GuardState.maxConsecutiveFailures)")
                             .font(.callout)

@@ -32,6 +32,17 @@ struct MenuBarView: View {
                 NSApp.activate(ignoringOtherApps: true)
             }
 
+            if let latest = vm.availableUpdateVersion {
+                Button("새 버전 v\(latest) 다운로드 열기") {
+                    vm.openUpdatePage()
+                }
+            } else {
+                Button(vm.isCheckingUpdate ? "업데이트 확인 중..." : "업데이트 확인 (v\(vm.currentVersion))") {
+                    vm.checkForUpdates(silent: false)
+                }
+                .disabled(vm.isCheckingUpdate)
+            }
+
             if vm.isBlocked || vm.guardState.consecutiveFailures > 0 {
                 Button("쿨다운 해제") {
                     vm.clearLockout()

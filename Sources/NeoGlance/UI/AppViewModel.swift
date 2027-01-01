@@ -56,12 +56,22 @@ final class AppViewModel {
     var lastVerifySummary: String?
     var passwordInput = ""
 
+    // Update check state (GitHub Releases API)
+    var currentVersion = UpdateChecker.currentVersion
+    var isCheckingUpdate = false
+    var availableUpdateVersion: String?
+    var availableUpdateURL: URL?
+    var updateStatusText: String?
+
     private let keychain = KeychainStore()
     private let templateStore = FaceTemplateStore()
+    private let updateChecker = UpdateChecker()
     private var monitor: LockWakeMonitor?
 
     init() {
         refreshStatus()
+        // Silent 1-time check on launch (ignores network / rate-limit errors).
+        checkForUpdates(silent: true)
     }
 
     var allPermissionsReady: Bool {
@@ -393,5 +403,44 @@ final class AppViewModel {
         captureSuccess = false
         captureHint = ""
         currentStep = prev
+    }
+
+    func checkForUpdates(silent: Bool = false) {
+        guard !isCheckingUpdate else { return }
+        isCheckingUpdate = true
+        if !silent {
+            errorMessage = nil
+            updateStatusText = "업데이트 확인 중..."
+        }
+        let vm = self
+        let checker = updateChecker
+        let ver = currentVersion
+        Task.detached {
+            let result = await checker.check(currentVersion: ver)
+            await MainActor.run {
+                vm.isCheckingUpdate = false
+                switch result {
+                case .updateAvailable(let current, let latest, let url):
+                    vm.availableUpdateVersion = latest
+                    vm.availableUpdateURL = url
+                    vm.updateStatusText = "새 버전 있음 (v\(current) → v\(latest))"
+                case .upToDate(let current, _):
+                    vm.availableUpdateVersion = nil
+                    vm.availableUpdateURL = nil
+                    if !silent {
+                        vm.updateStatusText = "최신 버전입니다 (v\(current))"
+                    }
+                case .failed(let msg):
+                    if !silent {
+                        vm.updateStatusText = msg
+                    }
+                }
+            }
+        }
+    }
+
+    func openUpdatePage() {
+        let target = availableUpdateURL ?? UpdateChecker.fallbackReleasesPage
+        NSWorkspace.shared.open(target)
     }
 }

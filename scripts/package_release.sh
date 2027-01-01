@@ -7,14 +7,14 @@ set -euo pipefail
 #   VERSION=0.2.1 ./scripts/package_release.sh
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="${VERSION:-0.2.0}"
+VERSION="${VERSION:-0.2.2}"
 ARCH="$(uname -m)"
 DIST_DIR="$PROJECT_DIR/dist"
 APP_BUNDLE="$DIST_DIR/NeoGlance.app"
 ZIP_NAME="NeoGlance-${VERSION}-macOS-${ARCH}.zip"
 ZIP_PATH="$DIST_DIR/$ZIP_NAME"
 
-"$PROJECT_DIR/scripts/build_and_sign.sh"
+VERSION="$VERSION" "$PROJECT_DIR/scripts/build_and_sign.sh"
 
 echo ""
 echo "[release] ZIP 패키징 중: $ZIP_NAME"
