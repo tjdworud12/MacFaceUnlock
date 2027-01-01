@@ -21,7 +21,7 @@ struct SetupWizardView: View {
             Divider()
             footerBar
         }
-        .frame(width: 620, height: 590)
+        .frame(width: 620, height: 630)
         .background(Color(nsColor: .windowBackgroundColor))
         .task {
             vm.refreshStatus()
@@ -490,6 +490,46 @@ private struct FinishStepView: View {
                             set: { vm.setLaunchAtLogin($0) }
                         )
                     )
+                }
+
+                Section(L10n.t("신뢰 네트워크 (외부 Wi-Fi 자동 차단)", "Trusted Network Guard")) {
+                    Toggle(
+                        L10n.t("등록된 신뢰 네트워크에서만 자동 해제", "Allow only on trusted networks"),
+                        isOn: Binding(
+                            get: { vm.trustedNetworkEnabled },
+                            set: { vm.setTrustedNetworkEnabled($0) }
+                        )
+                    )
+
+                    HStack {
+                        Text(
+                            L10n.t(
+                                "위치 권한 불필요 · 공유기 IP+MAC 해시(SHA-256) 저장",
+                                "No Location permission · SHA-256 gateway IP+MAC hash"
+                            )
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        Spacer()
+                        Button(L10n.t("현재 네트워크 등록", "Add Current Network")) {
+                            vm.addCurrentTrustedNetwork()
+                        }
+                        .controlSize(.small)
+                    }
+
+                    ForEach(vm.trustedNetworkEntries) { entry in
+                        HStack {
+                            Image(systemName: "wifi")
+                                .foregroundStyle(.secondary)
+                            Text(entry.label)
+                                .font(.caption)
+                            Spacer()
+                            Button(L10n.t("삭제", "Remove"), role: .destructive) {
+                                vm.removeTrustedNetwork(id: entry.id)
+                            }
+                            .controlSize(.mini)
+                        }
+                    }
                 }
 
                 Section(L10n.t("안전장치 · 업데이트 · 초기화", "Safety, Updates & Reset")) {

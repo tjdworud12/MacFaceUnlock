@@ -69,8 +69,13 @@ final class AppViewModel {
     var availableUpdateURL: URL?
     var updateStatusText: String?
 
+    // Trusted Network guard state (SHA-256 gateway IP+MAC, zero Location permission)
+    var trustedNetworkEnabled = false
+    var trustedNetworkEntries: [TrustedNetworkEntry] = []
+
     private let keychain = KeychainStore()
     private let templateStore = FaceTemplateStore()
+    private let networkStore = TrustedNetworkStore()
     private let updateChecker = UpdateChecker()
     private var monitor: LockWakeMonitor?
 
@@ -103,6 +108,9 @@ final class AppViewModel {
         axTrusted = UnlockInjector.isAccessibilityTrusted(prompt: false)
         guardState = GuardState.load()
         launchAtLogin = (SMAppService.mainApp.status == .enabled)
+        let netCfg = networkStore.load()
+        trustedNetworkEnabled = netCfg.enabled
+        trustedNetworkEntries = netCfg.entries
 
         let cam = AVCaptureDevice.authorizationStatus(for: .video)
         switch cam {
@@ -404,12 +412,61 @@ final class AppViewModel {
         refreshStatus()
     }
 
+    func setTrustedNetworkEnabled(_ enabled: Bool) {
+        errorMessage = nil
+        do {
+            let cfg = try networkStore.setEnabled(enabled)
+            trustedNetworkEnabled = cfg.enabled
+            trustedNetworkEntries = cfg.entries
+            statusMessage = enabled
+                ? L10n.t("신뢰 네트워크 제한이 켜졌습니다.", "Trusted network restriction enabled.")
+                : L10n.t("신뢰 네트워크 제한이 꺼졌습니다.", "Trusted network restriction disabled.")
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func addCurrentTrustedNetwork() {
+        errorMessage = nil
+        do {
+            guard let res = try networkStore.addCurrentNetwork() else {
+                errorMessage = L10n.t(
+                    "현재 네트워크 게이트웨이를 감지할 수 없습니다.",
+                    "Could not detect current network gateway."
+                )
+                return
+            }
+            trustedNetworkEnabled = res.config.enabled
+            trustedNetworkEntries = res.config.entries
+            statusMessage = L10n.t(
+                "신뢰 네트워크 등록 완료 (\(res.added.label))",
+                "Added trusted network (\(res.added.label))"
+            )
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func removeTrustedNetwork(id: UUID) {
+        errorMessage = nil
+        do {
+            let cfg = try networkStore.removeEntry(id: id)
+            trustedNetworkEnabled = cfg.enabled
+            trustedNetworkEntries = cfg.entries
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     func resetAll() {
         errorMessage = nil
         if isListening { toggleListening() }
         do {
             try templateStore.delete()
             try keychain.deletePassword()
+            networkStore.clearAll()
+            trustedNetworkEnabled = false
+            trustedNetworkEntries = []
             var state = GuardState.load()
             state.clearLockout()
             state.lastEvent = "reset_full_gui"

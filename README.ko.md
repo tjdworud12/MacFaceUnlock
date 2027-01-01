@@ -25,6 +25,7 @@ Touch ID가 없는 Mac, 구형 MacBook, 클램셸(외부 모니터) 등 **일반
 - **계정 잠금·오입력 방지 안전장치:**
   - 연속 실패 **2회 시 자동 비활성화 + 15분 쿨다운** (`state.json`, `0600`)
   - **WindowServer 잠금 상태(`CGSSessionScreenIsLocked`)**를 카메라 실행 전과 `CGEvent` 타이핑 직전에 이중 검증 (안 잠긴 창에 암호 오입력 방지)
+  - **신뢰 네트워크 가드 (ON/OFF 토글):** 위치 권한 없이 공유기 `IP + ARP MAC` 단방향 `SHA-256` 해시만 비교해 미등록 외부 Wi-Fi에서는 얼굴 인식을 자동 생략 (`trusted_networks.json`, `0600`)
   - 감시 시작 시 Keychain ACL 사전 확인 (잠금화면 뒤 팝업 방지)
 - **무서버 업데이트 체크:** GitHub Releases API(`releases/latest`) 직접 조회
 - **CLI 모드 병행 지원:** `enroll`, `verify [--dry-run]`, `listen [--dry-run]`, `status`, `reset`

@@ -25,6 +25,7 @@ Built purely with **Swift + Apple Frameworks** (`AVFoundation`, `Vision`, `CoreG
 - **Safety Guards:**
   - **2-strike auto-disable + 15-min cooldown** (`state.json`, `0600`)
   - **WindowServer lock-state guard (`CGSSessionScreenIsLocked`)** checked before camera launch AND immediately before `CGEvent` typing (never types into unlocked apps)
+  - **Trusted Network Guard (optional toggle):** Zero Location permission — allows auto-unlock only on registered home/office routers matched via one-way `SHA-256(gateway IP + ARP MAC)` hash (`trusted_networks.json`, `0600`)
   - **Pre-authorization check** for Keychain ACL before enabling monitoring (prevents prompts hiding behind the lock screen)
 - **Serverless Update Check:** Checks GitHub Releases API (`releases/latest`) directly — no backend server
 - **Optional CLI Mode:** `enroll`, `verify [--dry-run]`, `listen [--dry-run]`, `status`, `reset`

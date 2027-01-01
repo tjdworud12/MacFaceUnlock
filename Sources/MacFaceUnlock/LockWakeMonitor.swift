@@ -187,6 +187,15 @@ final class LockWakeMonitor {
             return
         }
 
+        if !dryRun {
+            let netCheck = TrustedNetworkStore().isCurrentNetworkAllowed()
+            if !netCheck.allowed {
+                emit("트리거 무시(\(source)): \(netCheck.reason ?? "신뢰 네트워크 아님")")
+                lastTriggerAt = now
+                return
+            }
+        }
+
         lastTriggerAt = now
         isVerifying = true
         emit("깨어남/복귀 감지(\(source)) → 얼굴 검증 시작")
