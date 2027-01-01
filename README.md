@@ -8,7 +8,7 @@
 
 A lightweight, 100% local face-recognition unlock utility and setup wizard for **macOS** — built for Touch ID-less Macs, older MacBooks, and clamshell / external display setups.
 
-Built purely with **Swift + Apple Frameworks** (`AVFoundation`, `Vision`, `CoreGraphics`, `AppKit`, `SwiftUI`, `Security`, `CryptoKit`, `ServiceManagement`). **Zero Python, zero OpenCV, zero cloud calls.** Release ZIP is ~**268 KB**.
+Built purely with **Swift + Apple Frameworks** (`AVFoundation`, `Vision`, `CoreGraphics`, `AppKit`, `SwiftUI`, `Security`, `CryptoKit`, `ServiceManagement`). **Zero Python, zero OpenCV, zero cloud calls.** Release ZIP is ~**312 KB**.
 
 ---
 
@@ -18,6 +18,7 @@ Built purely with **Swift + Apple Frameworks** (`AVFoundation`, `Vision`, `CoreG
 - **Live Circular Camera Preview + Progress Ring:** Mirrored webcam preview with oval alignment guide and radial progress gauge
 - **Menu Bar Control:** Start/stop monitoring, run dry-run test, check for updates, clear cooldown, or open setup wizard anytime
 - **Launch at Login:** Native `SMAppService.mainApp` toggle
+- **Automatic Korean / English UI:** Follows macOS system language with a live `한국어 | EN` switcher in the setup wizard header
 - **Local Encrypted Storage:**
   - 14D pose-normalized facial ratio descriptor encrypted with `AES-256-GCM` (`template.enc`, `0600`)
   - Login password and AES key stored in macOS Keychain (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`)
@@ -73,7 +74,7 @@ chmod +x scripts/build_and_sign.sh scripts/package_release.sh
 ./scripts/build_and_sign.sh
 
 # Package release ZIP + SHA-256 -> dist/MacFaceUnlock-<version>-macOS-arm64.zip
-VERSION=0.3.0 ./scripts/package_release.sh
+VERSION=0.4.0 ./scripts/package_release.sh
 ```
 
 ---

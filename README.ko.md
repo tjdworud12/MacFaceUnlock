@@ -8,7 +8,7 @@
 
 Touch ID가 없는 Mac, 구형 MacBook, 클램셸(외부 모니터) 등 **일반 macOS 환경**을 위한 경량 로컬 얼굴 인식 잠금 해제 유틸리티 및 설정 마법사입니다.
 
-**Swift + Apple Frameworks**(`AVFoundation`, `Vision`, `CoreGraphics`, `AppKit`, `SwiftUI`, `Security`, `CryptoKit`, `ServiceManagement`)만으로 동작하며, Python·OpenCV 상주 프로세스나 외부 서버 전송이 없습니다. 배포 ZIP 크기는 약 **268KB**입니다.
+**Swift + Apple Frameworks**(`AVFoundation`, `Vision`, `CoreGraphics`, `AppKit`, `SwiftUI`, `Security`, `CryptoKit`, `ServiceManagement`)만으로 동작하며, Python·OpenCV 상주 프로세스나 외부 서버 전송이 없습니다. 배포 ZIP 크기는 약 **312KB**입니다.
 
 ---
 
@@ -18,6 +18,7 @@ Touch ID가 없는 Mac, 구형 MacBook, 클램셸(외부 모니터) 등 **일반
 - **실시간 원형 카메라 프리뷰 + 진행 게이지:** 좌우 반전 프리뷰, 얼굴 정렬 가이드, 원형 진행 링
 - **메뉴 막대(Menu Bar) 상시 제어:** 감시 시작/중지, `dry-run` 검증, 업데이트 확인, 쿨다운 해제, 설정 창 열기
 - **로그인 시 자동 실행:** `SMAppService.mainApp` 기반 토글 지원
+- **한/영 자동 분기 + 실시간 전환:** macOS 시스템 언어를 따르며 상단 `한국어 | EN` 토글로 즉시 변경 가능
 - **로컬 암호화 저장:**
   - 얼굴 특징 벡터(14차원 정규화 비율): `AES-256-GCM` 암호화 저장 (`template.enc`, `0600`)
   - 암호 및 암호화 키: macOS Keychain 저장 (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`)
@@ -73,7 +74,7 @@ chmod +x scripts/build_and_sign.sh scripts/package_release.sh
 ./scripts/build_and_sign.sh
 
 # 배포용 ZIP + SHA-256 생성 -> dist/MacFaceUnlock-<version>-macOS-arm64.zip
-VERSION=0.3.0 ./scripts/package_release.sh
+VERSION=0.4.0 ./scripts/package_release.sh
 ```
 
 ---
