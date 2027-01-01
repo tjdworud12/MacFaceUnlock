@@ -11,13 +11,25 @@ enum FaceTemplateError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingTemplate:
-            return "등록된 얼굴 템플릿이 없습니다. 먼저 `MacFaceUnlock enroll`을 실행하세요."
+            return L10n.t(
+                "등록된 얼굴 템플릿이 없습니다. 먼저 얼굴을 등록하세요.",
+                "No enrolled face template found. Please enroll first."
+            )
         case .missingKey:
-            return "Keychain에 템플릿 암호화 키가 없습니다. 재등록이 필요합니다."
+            return L10n.t(
+                "Keychain에 템플릿 암호화 키가 없습니다. 재등록이 필요합니다.",
+                "Template encryption key not found in Keychain. Please re-enroll."
+            )
         case .emptySamples:
-            return "유효한 얼굴 특징 샘플이 없습니다."
+            return L10n.t(
+                "유효한 얼굴 특징 샘플이 없습니다.",
+                "No valid face samples captured."
+            )
         case .corruptedCiphertext:
-            return "암호화된 얼굴 템플릿 데이터가 손상되었거나 복호화 인증에 실패했습니다."
+            return L10n.t(
+                "암호화된 얼굴 템플릿 데이터가 손상되었거나 복호화 인증에 실패했습니다.",
+                "Encrypted face template is corrupted or failed decryption."
+            )
         }
     }
 }

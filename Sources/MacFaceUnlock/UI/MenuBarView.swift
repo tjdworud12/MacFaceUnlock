@@ -7,13 +7,9 @@ struct MenuBarView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(
-                vm.isListening
-                    ? L10n.t("MacFaceUnlock · 감시 중", "MacFaceUnlock · Monitoring")
-                    : L10n.t("MacFaceUnlock · 대기 중", "MacFaceUnlock · Idle")
-            )
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(.secondary)
+            Text(statusHeaderText)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(vm.isBlocked ? .red : .secondary)
 
             if vm.isBlocked, let reason = vm.blockReason {
                 Text(reason)
@@ -103,5 +99,14 @@ struct MenuBarView: View {
                 NSApp.terminate(nil)
             }
         }
+    }
+
+    private var statusHeaderText: String {
+        if vm.isBlocked {
+            return L10n.t("MacFaceUnlock · 쿨다운 차단 중", "MacFaceUnlock · Cooldown Active")
+        }
+        return vm.isListening
+            ? L10n.t("MacFaceUnlock · 감시 중", "MacFaceUnlock · Monitoring")
+            : L10n.t("MacFaceUnlock · 대기 중", "MacFaceUnlock · Idle")
     }
 }

@@ -192,12 +192,16 @@ private func runTests() throws {
         expect(!(err.errorDescription ?? "").isEmpty, "live detect failure has diagnostic message")
     }
 
-    // 10. GuardState sanity
+    // 10. GuardState sanity (3 failures / 5-min cooldown + auto-unblock after expiry)
     var state = GuardState(consecutiveFailures: 0, disabled: false, cooldownUntil: nil, lastEvent: "init", lastUpdated: Date())
     state.recordFailure(event: "f1")
     expect(!state.isBlocked().blocked, "1 failure does not block")
-    state.recordFailure(event: "f2", cooldownSeconds: 60)
-    expect(state.isBlocked().blocked, "2 consecutive failures block")
+    state.recordFailure(event: "f2")
+    expect(!state.isBlocked().blocked, "2 failures do not block under 3-strike policy")
+    state.recordFailure(event: "f3", cooldownSeconds: 60)
+    expect(state.isBlocked().blocked, "3 consecutive failures block")
+    let afterExpiry = Date().addingTimeInterval(61)
+    expect(!state.isBlocked(now: afterExpiry).blocked, "cooldown expiry automatically unblocks")
     state.clearLockout()
     expect(!state.isBlocked().blocked, "clearLockout unblocks")
 

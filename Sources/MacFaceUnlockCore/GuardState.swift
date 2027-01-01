@@ -3,8 +3,8 @@ import Foundation
 /// Persists non-secret operational state for failure lockout & cooldown.
 /// Never stores passwords, face templates, or raw camera frames.
 public struct GuardState: Codable, Sendable {
-    public static let maxConsecutiveFailures = 2
-    public static let defaultCooldownSeconds: TimeInterval = 15 * 60
+    public static let maxConsecutiveFailures = 3
+    public static let defaultCooldownSeconds: TimeInterval = 5 * 60
 
     public var consecutiveFailures: Int
     public var disabled: Bool
@@ -89,12 +89,28 @@ public struct GuardState: Codable, Sendable {
 
     /// Returns true if verification is currently blocked due to auto-disable or active cooldown.
     public func isBlocked(now: Date = Date()) -> (blocked: Bool, reason: String?) {
-        if let until = cooldownUntil, now < until {
-            let remaining = Int(ceil(until.timeIntervalSince(now)))
-            return (true, "쿨다운 중 (남은 시간: \(remaining)초). 연속 실패로 자동 비활성화됨.")
+        if let until = cooldownUntil {
+            if now < until {
+                let remaining = Int(ceil(until.timeIntervalSince(now)))
+                return (
+                    true,
+                    L10n.t(
+                        "쿨다운 중 (남은 시간: \(remaining)초). 연속 실패로 자동 비활성화됨.",
+                        "Cooldown active (\(remaining)s remaining). Auto-disabled after repeated failures."
+                    )
+                )
+            }
+            // Cooldown expired — allow verification to resume automatically.
+            return (false, nil)
         }
         if disabled {
-            return (true, "연속 실패 \(Self.maxConsecutiveFailures)회로 자동 비활성화됨. `MacFaceUnlock reset --clear-lockout` 또는 재등록이 필요함.")
+            return (
+                true,
+                L10n.t(
+                    "연속 실패 \(Self.maxConsecutiveFailures)회로 자동 비활성화됨. 쿨다운 해제 또는 재등록이 필요합니다.",
+                    "Auto-disabled after \(Self.maxConsecutiveFailures) consecutive failures. Clear cooldown or re-enroll."
+                )
+            )
         }
         return (false, nil)
     }

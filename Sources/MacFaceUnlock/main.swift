@@ -172,6 +172,16 @@ func runVerify(dryRun: Bool, timeoutSeconds: TimeInterval) -> Int32 {
             verifyResult.elapsedSeconds
         )
     )
+    AppLogger.shared.log(
+        category: "perf",
+        String(
+            format: "face match completed in %dms (frames=%d, dist=%.4f, yawDelta=%.3f)",
+            Int(verifyResult.elapsedSeconds * 1000),
+            verifyResult.matchedFrames,
+            verifyResult.bestDistance,
+            verifyResult.observedYawDelta
+        )
+    )
 
     if dryRun {
         state.recordSuccess(event: "verify_success_dry_run")

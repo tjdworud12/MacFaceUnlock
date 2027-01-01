@@ -294,12 +294,15 @@ final class TrustedNetworkStoreTests: XCTestCase {
 
     // MARK: - GuardState Sanity
 
-    func testGuardStateLockoutAfterTwoConsecutiveFailures() {
+    func testGuardStateLockoutAfterThreeConsecutiveFailures() {
         var state = GuardState(consecutiveFailures: 0, disabled: false, cooldownUntil: nil, lastEvent: "init", lastUpdated: Date())
         state.recordFailure(event: "fail1")
         XCTAssertFalse(state.isBlocked().blocked)
-        state.recordFailure(event: "fail2", cooldownSeconds: 60)
+        state.recordFailure(event: "fail2")
+        XCTAssertFalse(state.isBlocked().blocked)
+        state.recordFailure(event: "fail3", cooldownSeconds: 60)
         XCTAssertTrue(state.isBlocked().blocked)
+        XCTAssertFalse(state.isBlocked(now: Date().addingTimeInterval(61)).blocked)
         state.clearLockout()
         XCTAssertFalse(state.isBlocked().blocked)
     }

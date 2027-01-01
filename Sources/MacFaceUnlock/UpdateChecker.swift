@@ -1,4 +1,5 @@
 import Foundation
+import MacFaceUnlockCore
 
 enum UpdateCheckResult: Sendable {
     case upToDate(current: String, latest: String)
@@ -33,13 +34,13 @@ final class UpdateChecker: Sendable {
         do {
             let (data, response) = try await URLSession.shared.data(for: req)
             guard let http = response as? HTTPURLResponse else {
-                return .failed("응답 형식을 확인할 수 없습니다.")
+                return .failed(L10n.t("응답 형식을 확인할 수 없습니다.", "Unable to verify server response."))
             }
             if http.statusCode == 403 {
-                return .failed("GitHub API 호출 한도 초과 (잠시 후 다시 시도)")
+                return .failed(L10n.t("GitHub API 호출 한도 초과 (잠시 후 다시 시도)", "GitHub API rate limit exceeded. Try again later."))
             }
             guard (200...299).contains(http.statusCode) else {
-                return .failed("업데이트 확인 실패 (HTTP \(http.statusCode))")
+                return .failed(L10n.t("업데이트 확인 실패 (HTTP \(http.statusCode))", "Update check failed (HTTP \(http.statusCode))."))
             }
 
             let decoded = try JSONDecoder().decode(GitHubReleaseResponse.self, from: data)
@@ -52,7 +53,7 @@ final class UpdateChecker: Sendable {
             }
             return .upToDate(current: current, latest: latest)
         } catch {
-            return .failed("네트워크 오류: \(error.localizedDescription)")
+            return .failed(L10n.t("네트워크 오류: \(error.localizedDescription)", "Network error: \(error.localizedDescription)"))
         }
     }
 

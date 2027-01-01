@@ -12,11 +12,14 @@ enum UnlockInjectorError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .accessibilityNotGranted:
-            return "손쉬운 사용(Accessibility) 권한이 없습니다. 시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용에서 MacFaceUnlock를 허용하세요."
+            return L10n.t(
+                "손쉬운 사용(Accessibility) 권한이 없습니다. 시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용에서 MacFaceUnlock를 허용하세요.",
+                "Accessibility permission is required. Enable MacFaceUnlock in System Settings > Privacy & Security > Accessibility."
+            )
         case .eventSourceCreationFailed:
-            return "CGEventSource 생성에 실패했습니다."
+            return L10n.t("CGEventSource 생성에 실패했습니다.", "Failed to create CGEventSource.")
         case .eventCreationFailed:
-            return "CGEvent 키 입력 이벤트 생성에 실패했습니다."
+            return L10n.t("CGEvent 키 입력 이벤트 생성에 실패했습니다.", "Failed to create CGEvent key event.")
         }
     }
 }
@@ -38,7 +41,7 @@ final class UnlockInjector {
         return AXIsProcessTrustedWithOptions(options)
     }
 
-    func typePasswordAndSubmit(_ password: String, perCharDelayMicros: useconds_t = 12_000) throws {
+    func typePasswordAndSubmit(_ password: String, perCharDelayMicros: useconds_t = 4_500) throws {
         guard Self.isAccessibilityTrusted(prompt: false) else {
             throw UnlockInjectorError.accessibilityNotGranted
         }
@@ -46,13 +49,18 @@ final class UnlockInjector {
             throw UnlockInjectorError.eventSourceCreationFailed
         }
 
+        let typingStart = Date()
+        let capsLockActive = CGEventSource.flagsState(.hidSystemState).contains(.maskAlphaShift)
+        if capsLockActive {
+            AppLogger.shared.log(category: "unlock", "Caps Lock is ON; clearing maskAlphaShift on injected CGEvent flags")
+        }
         // Switch to an ASCII-capable input source (e.g., ABC / U.S.) when Korean or another
         // non-ASCII IME is active so password keystrokes are not swallowed or composed as Hangul.
         // HIToolbox TIS APIs assert the main queue, so always invoke them on the main thread.
         let previousInputSource = Self.switchToASCIIInputSourceIfNeeded()
         defer {
             if let prev = previousInputSource {
-                usleep(30_000)
+                usleep(20_000)
                 Self.selectInputSourceOnMain(prev)
             }
         }
@@ -70,10 +78,9 @@ final class UnlockInjector {
                       let up = CGEvent(keyboardEventSource: source, virtualKey: stroke.keyCode, keyDown: false) else {
                     throw UnlockInjectorError.eventCreationFailed
                 }
-                if stroke.needsShift {
-                    down.flags = .maskShift
-                    up.flags = .maskShift
-                }
+                let desiredFlags: CGEventFlags = stroke.needsShift ? .maskShift : []
+                down.flags = desiredFlags
+                up.flags = desiredFlags
                 down.post(tap: .cghidEventTap)
                 usleep(perCharDelayMicros / 2)
                 up.post(tap: .cghidEventTap)
@@ -109,8 +116,10 @@ final class UnlockInjector {
             throw UnlockInjectorError.eventCreationFailed
         }
         retDown.post(tap: .cghidEventTap)
-        usleep(10_000)
+        usleep(6_000)
         retUp.post(tap: .cghidEventTap)
+        let typingMs = Int(Date().timeIntervalSince(typingStart) * 1000)
+        AppLogger.shared.log(category: "perf", "unlock typing completed in \(typingMs)ms (perChar=\(perCharDelayMicros)us)")
     }
 
     /// Runs a HIToolbox/TIS closure on the main thread without deadlocking if already on main.
@@ -158,7 +167,7 @@ final class UnlockInjector {
             return (nil, false)
         }
         if switched.didSwitch {
-            usleep(25_000)
+            usleep(15_000)
             return switched.prev
         }
         return nil

@@ -299,20 +299,14 @@ private struct PermissionsStepView: View {
                         Image(systemName: "info.circle")
                             .foregroundStyle(.secondary)
                             .font(.caption)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(
-                                L10n.t(
-                                    "앱 업데이트(ad-hoc 재서명) 후 시스템 설정에서 이미 켜져 있어도 '미허용'으로 보일 수 있습니다. 목록에서 제거(-) 후 다시 추가하거나 아래 버튼으로 권한 캐시를 초기화하세요.",
-                                    "After updating an ad-hoc signed build, macOS may still report 'Not Allowed' even if the toggle is ON. Remove (-) and re-add it, or reset the permission cache below."
-                                )
+                        Text(
+                            L10n.t(
+                                "[설정 열기]를 누르면 이전 권한 캐시를 자동 정리한 뒤 macOS 손쉬운 사용 접근 권한 창을 엽니다.",
+                                "Clicking Open Settings clears any stale permission cache and opens the macOS Accessibility Access prompt."
                             )
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            Button(L10n.t("손쉬운 사용 권한 캐시 초기화", "Reset Accessibility Cache")) {
-                                vm.resetAccessibilityPermission()
-                            }
-                            .controlSize(.mini)
-                        }
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     }
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -523,8 +517,8 @@ private struct FinishStepView: View {
                             Text(vm.isListening ? L10n.t("감시 중", "Monitoring") : L10n.t("중지됨", "Stopped"))
                             Text(
                                 L10n.t(
-                                    "잠금 후 화면 켜짐 또는 키보드·트랙패드 복귀 시 자동 검증합니다.",
-                                    "Automatically verifies on display wake or input after lock."
+                                    "잠금 후 화면 켜짐 또는 키보드·트랙패드 복귀 시 자동 검증합니다. 실패 시 화면을 끄지 않고 2초 손 뗐다 다시 입력하면 재시도됩니다.",
+                                    "Automatically verifies on display wake or input after lock. If it fails, pause 2s and touch a key/trackpad to retry."
                                 )
                             )
                             .font(.caption)

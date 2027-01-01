@@ -203,14 +203,17 @@ final class LockWakeMonitor {
         emit("깨어남/복귀 감지(\(source)) → 얼굴 검증 시작")
 
         let isDryRun = self.dryRun
+        let settleDelay: TimeInterval = (source == "hidActivityAfterIdle") ? 0.05 : 0.15
+        let triggerStarted = Date()
         queue.async { [weak self] in
             defer { self?.isVerifying = false }
-            Thread.sleep(forTimeInterval: 0.45)
+            Thread.sleep(forTimeInterval: settleDelay)
             let rc = runVerify(dryRun: isDryRun, timeoutSeconds: 5.5)
+            let totalMs = Int(Date().timeIntervalSince(triggerStarted) * 1000)
             if rc == 0 {
-                self?.emit("검증 완료 (\(isDryRun ? "dry-run" : "잠금 해제 시도 완료"))")
+                self?.emit("검증 완료 (\(isDryRun ? "dry-run" : "잠금 해제 시도 완료"), total=\(totalMs)ms, settle=\(Int(settleDelay * 1000))ms)")
             } else {
-                self?.emit("검증 실패/폴백 (code=\(rc))")
+                self?.emit("검증 실패/폴백 (code=\(rc), total=\(totalMs)ms)")
             }
         }
     }

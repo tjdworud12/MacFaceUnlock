@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreMedia
 import Foundation
+import MacFaceUnlockCore
 import Vision
 
 enum CameraVerifierError: LocalizedError {
@@ -17,26 +18,35 @@ enum CameraVerifierError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .cameraPermissionDenied:
-            return "카메라 접근 권한이 거부되었습니다. 시스템 설정 > 개인정보 보호 및 보안 > 카메라에서 MacFaceUnlock(또는 터미널)를 허용하세요."
+            return L10n.t(
+                "카메라 접근 권한이 거부되었습니다. 시스템 설정 > 개인정보 보호 및 보안 > 카메라에서 MacFaceUnlock를 허용하세요.",
+                "Camera access denied. Enable MacFaceUnlock in System Settings > Privacy & Security > Camera."
+            )
         case .cameraPermissionNotDetermined:
-            return "카메라 권한 확인에 실패했습니다."
+            return L10n.t("카메라 권한 확인에 실패했습니다.", "Failed to determine camera permission.")
         case .noCameraDevice:
-            return "사용 가능한 전면 카메라를 찾을 수 없습니다."
+            return L10n.t("사용 가능한 전면 카메라를 찾을 수 없습니다.", "No front camera device found.")
         case .sessionConfigurationFailed(let reason):
-            return "카메라 세션 구성 실패: \(reason)"
+            return L10n.t("카메라 세션 구성 실패: \(reason)", "Camera session configuration failed: \(reason)")
         case .timeout:
-            return "얼굴 검증 시간이 초과되었습니다. (카메라 자동 종료됨)"
+            return L10n.t("얼굴 검증 시간이 초과되었습니다. (카메라 자동 종료됨)", "Face verification timed out (camera stopped).")
         case .noFaceDetected:
-            return "제한 시간 내에 유효한 얼굴이 검출되지 않았습니다."
+            return L10n.t("제한 시간 내에 유효한 얼굴이 검출되지 않았습니다.", "No valid face detected before timeout.")
         case .livenessFailed(let observed, let required):
             return String(
-                format: "스푸핑 1차 완화(yaw 변화) 미충족: %.3f rad (필요: %.3f rad). 고개를 살짝 좌우로 움직여 주세요.",
+                format: L10n.t(
+                    "움직임 확인(yaw 변화) 미충족: %.3f rad (필요: %.3f rad). 고개를 살짝 좌우로 움직여 주세요.",
+                    "Head-motion check (yaw delta) not met: %.3f rad (needed: %.3f rad). Gently turn your head slightly."
+                ),
                 observed,
                 required
             )
         case .insufficientConsecutiveFrames(let matched, let required, let best, let threshold):
             return String(
-                format: "정면 프레임 부족 (%d/%d프레임 일치, 최소 거리: %.4f <= %.4f). 정면을 1초간 바라본 뒤 살짝 돌려주세요.",
+                format: L10n.t(
+                    "정면 프레임 부족 (%d/%d프레임 일치, 최소 거리: %.4f <= %.4f). 정면을 1초간 바라본 뒤 살짝 돌려주세요.",
+                    "Not enough frontal frames (%d/%d matched, min dist: %.4f <= %.4f). Hold still for 1s, then turn slightly."
+                ),
                 matched,
                 required,
                 best,
@@ -44,7 +54,10 @@ enum CameraVerifierError: LocalizedError {
             )
         case .matchFailed(let best, let threshold):
             return String(
-                format: "얼굴 특징 불일치 (최소 거리: %.4f, 허용 임계값: %.4f)",
+                format: L10n.t(
+                    "얼굴 특징 불일치 (최소 거리: %.4f, 허용 임계값: %.4f)",
+                    "Face did not match (min dist: %.4f, threshold: %.4f)"
+                ),
                 best,
                 threshold
             )
@@ -301,7 +314,7 @@ final class CameraFaceVerifier: NSObject, AVCaptureVideoDataOutputSampleBufferDe
                 let input = try AVCaptureDeviceInput(device: device)
                 guard session.canAddInput(input) else {
                     session.commitConfiguration()
-                    configError = CameraVerifierError.sessionConfigurationFailed("카메라 입력 추가 불가")
+                    configError = CameraVerifierError.sessionConfigurationFailed(L10n.t("카메라 입력 추가 불가", "Cannot add camera input"))
                     return
                 }
                 session.addInput(input)
@@ -315,7 +328,7 @@ final class CameraFaceVerifier: NSObject, AVCaptureVideoDataOutputSampleBufferDe
 
                 guard session.canAddOutput(output) else {
                     session.commitConfiguration()
-                    configError = CameraVerifierError.sessionConfigurationFailed("비디오 출력 추가 불가")
+                    configError = CameraVerifierError.sessionConfigurationFailed(L10n.t("비디오 출력 추가 불가", "Cannot add video output"))
                     return
                 }
                 session.addOutput(output)
@@ -386,7 +399,7 @@ final class CameraFaceVerifier: NSObject, AVCaptureVideoDataOutputSampleBufferDe
             }
             let cb = self.onProgress
             stateLock.unlock()
-            cb?(CameraProgress(progress: 0.0, faceDetected: false, hint: "얼굴을 원 안에 맞춰 주세요"))
+            cb?(CameraProgress(progress: 0.0, faceDetected: false, hint: L10n.t("얼굴을 원 안에 맞춰 주세요", "Center your face in the circle")))
             return
         }
 
@@ -422,13 +435,13 @@ final class CameraFaceVerifier: NSObject, AVCaptureVideoDataOutputSampleBufferDe
             let overall = min(1.0, sampleRatio * 0.70 + yawRatio * 0.30)
             let hint: String
             if !isNearFrontal {
-                hint = "정면을 바라봐 주세요"
+                hint = L10n.t("정면을 바라봐 주세요", "Look straight at the camera")
             } else if count < targetSamples {
-                hint = "정면 샘플 수집 중 (\(count)/\(targetSamples))"
+                hint = L10n.t("정면 샘플 수집 중 (\(count)/\(targetSamples))", "Collecting samples (\(count)/\(targetSamples))")
             } else if yawDelta < minYawDelta {
-                hint = "고개를 좌우로 살짝(2~5°) 돌려 주세요"
+                hint = L10n.t("고개를 좌우로 살짝(2~5°) 돌려 주세요", "Gently turn your head 2–5°")
             } else {
-                hint = "등록 완료 중..."
+                hint = L10n.t("등록 완료 중...", "Finishing enrollment...")
             }
             let cb = self.onProgress
             let ready = (count >= targetSamples && yawDelta >= minYawDelta)
@@ -438,7 +451,7 @@ final class CameraFaceVerifier: NSObject, AVCaptureVideoDataOutputSampleBufferDe
                 let sem = finishSemaphore
                 mode = .idle
                 stateLock.unlock()
-                cb?(CameraProgress(progress: 1.0, faceDetected: true, hint: "등록 완료"))
+                cb?(CameraProgress(progress: 1.0, faceDetected: true, hint: L10n.t("등록 완료", "Enrollment complete")))
                 sem?.signal()
                 return
             }
@@ -467,11 +480,11 @@ final class CameraFaceVerifier: NSObject, AVCaptureVideoDataOutputSampleBufferDe
             let overall = min(1.0, frameRatio * 0.70 + yawRatio * 0.30)
             let hint: String
             if maxConsecutiveMatches < requiredConsecutive {
-                hint = "정면 유지 중 (\(maxConsecutiveMatches)/\(requiredConsecutive))"
+                hint = L10n.t("정면 유지 중 (\(maxConsecutiveMatches)/\(requiredConsecutive))", "Hold still (\(maxConsecutiveMatches)/\(requiredConsecutive))")
             } else if yawDelta < requiredYawDelta {
-                hint = "자연스럽게 살짝 움직여 주세요"
+                hint = L10n.t("자연스럽게 살짝 움직여 주세요", "Move slightly")
             } else {
-                hint = "일치 확인!"
+                hint = L10n.t("일치 확인!", "Matched!")
             }
             let cb = self.onProgress
 
@@ -489,7 +502,7 @@ final class CameraFaceVerifier: NSObject, AVCaptureVideoDataOutputSampleBufferDe
                 let sem = finishSemaphore
                 mode = .idle
                 stateLock.unlock()
-                cb?(CameraProgress(progress: 1.0, faceDetected: true, hint: "일치 확인"))
+                cb?(CameraProgress(progress: 1.0, faceDetected: true, hint: L10n.t("일치 확인", "Matched")))
                 sem?.signal()
                 return
             }

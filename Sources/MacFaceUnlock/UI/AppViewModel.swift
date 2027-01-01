@@ -191,10 +191,26 @@ final class AppViewModel {
     }
 
     func openAccessibilitySettings() {
-        _ = UnlockInjector.isAccessibilityTrusted(prompt: true)
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-            NSWorkspace.shared.open(url)
+        errorMessage = nil
+        // When Accessibility is still not trusted (e.g., after an ad-hoc rebuild/update),
+        // silently clear the stale TCC entry and trigger ONLY the native macOS Accessibility
+        // Access prompt (avoiding opening a duplicate System Settings window simultaneously).
+        if !UnlockInjector.isAccessibilityTrusted(prompt: false) {
+            let bundleID = Bundle.main.bundleIdentifier ?? "com.macfaceunlock.local"
+            let res = TrustedNetworkStore.runCommand("/usr/bin/tccutil", ["reset", "Accessibility", bundleID], timeout: 5.0)
+            if res.succeeded {
+                AppLogger.shared.log(category: "permissions", "reset Accessibility TCC entry for \(bundleID) (bundle=\(Bundle.main.bundleURL.path))")
+                statusMessage = L10n.t(
+                    "손쉬운 사용 권한 캐시를 초기화하고 접근 권한 요청 창을 열었습니다.",
+                    "Cleared stale Accessibility cache and opened the Accessibility Access prompt."
+                )
+            } else {
+                let detail = res.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+                AppLogger.shared.log(category: "permissions", "tccutil reset failed exit=\(res.exitCode) err=\(detail)")
+            }
         }
+        _ = UnlockInjector.isAccessibilityTrusted(prompt: true)
+        refreshStatus()
     }
 
     func revealAppInFinder() {

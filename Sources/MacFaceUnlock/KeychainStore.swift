@@ -1,4 +1,5 @@
 import Foundation
+import MacFaceUnlockCore
 import Security
 
 enum KeychainError: LocalizedError {
@@ -9,9 +10,15 @@ enum KeychainError: LocalizedError {
         switch self {
         case .unexpectedStatus(let status, let context):
             let msg = (SecCopyErrorMessageString(status, nil) as String?) ?? "Unknown OSStatus"
-            return "Keychain 오류 (\(context)): \(status) - \(msg)"
+            return L10n.t(
+                "Keychain 오류 (\(context)): \(status) - \(msg)",
+                "Keychain error (\(context)): \(status) - \(msg)"
+            )
         case .invalidData:
-            return "Keychain 데이터가 손상되었거나 UTF-8 디코딩에 실패했습니다."
+            return L10n.t(
+                "Keychain 데이터가 손상되었거나 UTF-8 디코딩에 실패했습니다.",
+                "Keychain data is corrupted or failed UTF-8 decoding."
+            )
         }
     }
 }

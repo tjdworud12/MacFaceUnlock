@@ -13,9 +13,19 @@ struct MacFaceUnlockApp: App {
 
         MenuBarExtra(
             "MacFaceUnlock",
-            systemImage: vm.isListening ? "lock.open.display" : "viewfinder"
+            systemImage: menuBarIcon
         ) {
             MenuBarView(vm: vm)
         }
+    }
+
+    private var menuBarIcon: String {
+        if vm.isBlocked {
+            return "lock.slash"
+        }
+        if vm.isTrustedNetworkEmptyAndEnabled {
+            return "exclamationmark.shield"
+        }
+        return vm.isListening ? "lock.open.display" : "viewfinder"
     }
 }
