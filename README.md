@@ -1,72 +1,78 @@
 # MacFaceUnlock
 
-Touch ID가 없는 Mac, 구형 MacBook, 클램셸(외부 모니터) 등 **일반 macOS 환경**을 위한 경량 로컬 얼굴 인식 잠금 해제 유틸리티 및 설정 마법사입니다.
+**English** | [한국어](README.ko.md)
 
-**Swift + Apple Frameworks**(`AVFoundation`, `Vision`, `CoreGraphics`, `AppKit`, `SwiftUI`, `Security`, `CryptoKit`, `ServiceManagement`)만으로 동작하며, Python·OpenCV 상주 프로세스나 외부 서버 전송이 없습니다.
+A lightweight, 100% local face-recognition unlock utility and setup wizard for **macOS** — built for Touch ID-less Macs, older MacBooks, and clamshell / external display setups.
 
----
-
-## 주요 기능
-
-- **5단계 SwiftUI 설정 마법사:** 터미널 없이 `시작 → 권한 → 얼굴 등록 → 암호 저장 → 완료/감시`
-- **실시간 원형 카메라 프리뷰 + 진행 게이지:** 좌우 반전 프리뷰, 얼굴 정렬 가이드, 원형 진행 링
-- **메뉴 막대(Menu Bar) 상시 제어:** 감시 시작/중지, `dry-run` 검증, 쿨다운 해제, 설정 창 열기
-- **로그인 시 자동 실행:** `SMAppService.mainApp` 기반 토글 지원
-- **로컬 암호화 저장:**
-  - 얼굴 특징 벡터(14차원 정규화 비율): `AES-256-GCM` 암호화 저장 (`template.enc`, `0600`)
-  - 암호 및 암호화 키: macOS Keychain 저장 (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`)
-  - 원본 카메라 프레임 미저장 · 평문 암호 로그 미출력
-- **계정 잠금 방지 안전장치:** 연속 실패 **2회 시 자동 비활성화 + 15분 쿨다운** (`state.json`, `0600`)
-- **CLI 모드 병행 지원:** `enroll`, `verify [--dry-run]`, `listen [--dry-run]`, `status`, `reset`
+Built purely with **Swift + Apple Frameworks** (`AVFoundation`, `Vision`, `CoreGraphics`, `AppKit`, `SwiftUI`, `Security`, `CryptoKit`, `ServiceManagement`). **Zero Python, zero OpenCV, zero cloud calls.** Release ZIP is ~**268 KB**.
 
 ---
 
-## 설치 및 실행 (macOS Apple Silicon)
+## Features
 
-1. [Releases](https://github.com/tjdworud12/MacFaceUnlock/releases)에서 최신 `MacFaceUnlock-*-macOS-arm64.zip` 다운로드 후 압축 해제
-2. `MacFaceUnlock.app`을 `/Applications` 폴더로 이동
-3. 무료 배포(ad-hoc 서명) 특성상 첫 실행 시 *"확인되지 않은 개발자"* 경고가 뜨면 아래 중 하나 수행:
-   - `시스템 설정 > 개인정보 보호 및 보안` 하단 **[그래도 열기]** 클릭
-   - 또는 터미널 1줄:
+- **5-Step SwiftUI Setup Wizard:** `Welcome → Permissions → Enroll → Password → Finish` (no terminal required)
+- **Live Circular Camera Preview + Progress Ring:** Mirrored webcam preview with oval alignment guide and radial progress gauge
+- **Menu Bar Control:** Start/stop monitoring, run dry-run test, check for updates, clear cooldown, or open setup wizard anytime
+- **Launch at Login:** Native `SMAppService.mainApp` toggle
+- **Local Encrypted Storage:**
+  - 14D pose-normalized facial ratio descriptor encrypted with `AES-256-GCM` (`template.enc`, `0600`)
+  - Login password and AES key stored in macOS Keychain (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`)
+  - Zero raw frames saved · Zero plaintext password logging
+- **Safety Guards:**
+  - **2-strike auto-disable + 15-min cooldown** (`state.json`, `0600`)
+  - **WindowServer lock-state guard (`CGSSessionScreenIsLocked`)** checked before camera launch AND immediately before `CGEvent` typing (never types into unlocked apps)
+  - **Pre-authorization check** for Keychain ACL before enabling monitoring (prevents prompts hiding behind the lock screen)
+- **Serverless Update Check:** Checks GitHub Releases API (`releases/latest`) directly — no backend server
+- **Optional CLI Mode:** `enroll`, `verify [--dry-run]`, `listen [--dry-run]`, `status`, `reset`
+
+---
+
+## Installation (macOS Apple Silicon)
+
+1. Download the latest `MacFaceUnlock-*-macOS-arm64.zip` from [Releases](https://github.com/tjdworud12/MacFaceUnlock/releases) and unzip
+2. Move `MacFaceUnlock.app` to `/Applications`
+3. Because this is a free ad-hoc signed release (no Apple notarization), bypass Gatekeeper once on first launch:
+   - Click **Open Anyway** in `System Settings > Privacy & Security`, **or**
+   - Run:
      ```bash
      xattr -dr com.apple.quarantine /Applications/MacFaceUnlock.app
      ```
-4. `MacFaceUnlock.app`을 실행해 **5단계 설정 마법사**를 따라 진행:
-   - **카메라** 및 **손쉬운 사용(Accessibility)** 권한 허용
-   - 원형 가이드 안에서 얼굴 등록 (정면 유지 후 살짝 2~5° 움직임)
-   - macOS 로그인 암호 Keychain 저장 (건너뛰기 시 `dry-run` 검증만 가능)
-   - **감시 시작** 클릭 시 Keychain 팝업이 뜨면 **[항상 허용]** 클릭
+4. Launch `MacFaceUnlock.app` and follow the 5-step setup wizard:
+   - Grant **Camera** and **Accessibility** permissions
+   - Enroll your face (look straight, then slightly move 2–5°)
+   - Save your macOS login password to Keychain (optional; skip for dry-run testing)
+   - Click **Start Monitoring** and choose **Always Allow** if Keychain prompts
 
-> 창을 닫아도 상단 메뉴 막대 아이콘에서 감시 상태를 제어할 수 있습니다.
-
----
-
-## 보안 및 동작 한계 (필독)
-
-- **2D 웹캠 기반 프로토타입 휴리스틱:** Apple Vision은 Face ID / ArcFace 공개 임베딩 API를 제공하지 않습니다. 본 앱의 14차원 랜드마크 비율 매칭과 미세 움직임 검사는 정지 사진 1차 완화 수준이며, 동영상이나 정교한 모형에는 취약합니다. **고보안 환경의 단독 인증 수단으로 사용하지 마세요.**
-- **잠금화면 동작 범위:** `Ctrl + Cmd + Q` 등 **활성 세션의 잠금화면**에서 동작합니다. FileVault 부팅 전, 완전 로그아웃, Keychain 자체가 잠긴 상태(`errSecInteractionNotAllowed`)에서는 즉시 폴백 종료됩니다.
-- **업데이트 시 권한 재허용:** Apple Developer ID 공증 없는 무료 ad-hoc 배포는 새 버전으로 덮어쓸 때 **카메라·손쉬운 사용·Keychain 권한을 다시 허용**해야 합니다.
+> Closing the wizard window keeps the app accessible from the top menu bar.
 
 ---
 
-## 소스에서 빌드
+## Security & Limitations
 
-요구 사항: macOS 14+, Swift 5.9+ (Xcode 또는 Command Line Tools)
+- **2D Webcam Heuristic (Prototype):** Apple Vision does not provide a public Face ID / ArcFace identity embedding API. Matching uses 14D normalized 2D landmark ratios plus micro-motion liveness checks. It deters static photos as a first-layer mitigation, but is vulnerable to video replay or high-detail masks. **Do not rely on it as the sole security boundary for sensitive data.**
+- **Active-Session Lock Screen Only:** Works on active-session locks (e.g. `Ctrl + Cmd + Q` / short display sleep). It cannot unlock FileVault pre-boot, full logout, or locked Keychain states (`errSecInteractionNotAllowed`).
+- **Ad-hoc Update Behavior:** Free ad-hoc builds require re-granting Camera, Accessibility, and Keychain permissions when replaced by a newer version.
+
+---
+
+## Build from Source
+
+Requirements: macOS 14+, Swift 5.9+ (Xcode or Command Line Tools)
 
 ```bash
 git clone https://github.com/tjdworud12/MacFaceUnlock.git
 cd MacFaceUnlock
 chmod +x scripts/build_and_sign.sh scripts/package_release.sh
 
-# 빌드 및 서명 -> dist/MacFaceUnlock.app
+# Build & ad-hoc sign -> dist/MacFaceUnlock.app
 ./scripts/build_and_sign.sh
 
-# 배포용 ZIP + SHA-256 생성 -> dist/MacFaceUnlock-<version>-macOS-arm64.zip
-VERSION=0.2.0 ./scripts/package_release.sh
+# Package release ZIP + SHA-256 -> dist/MacFaceUnlock-<version>-macOS-arm64.zip
+VERSION=0.3.0 ./scripts/package_release.sh
 ```
 
 ---
 
-## 라이선스
+## License
 
 [MIT License](LICENSE)
