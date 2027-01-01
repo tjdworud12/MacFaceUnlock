@@ -139,14 +139,12 @@ struct SetupWizardView: View {
                     }
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.primary)
                 .disabled(vm.isBusy)
             } else {
                 Button("창 닫기 (메뉴 막대에서 유지)") {
                     NSApp.keyWindow?.close()
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.primary)
             }
         }
         .padding(.horizontal, 24)
@@ -309,7 +307,6 @@ private struct EnrollStepView: View {
                     vm.runEnroll()
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.primary)
                 .controlSize(.large)
                 .disabled(vm.isBusy || !vm.cameraAuthorized)
                 Spacer()
@@ -346,7 +343,6 @@ private struct PasswordStepView: View {
 
                     Button("저장") { vm.savePassword() }
                         .buttonStyle(.borderedProminent)
-                        .tint(.primary)
                 }
 
                 Label(
@@ -410,7 +406,6 @@ private struct FinishStepView: View {
                             vm.toggleListening()
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(.primary)
                     }
 
                     Toggle(
@@ -435,7 +430,6 @@ private struct FinishStepView: View {
                         if vm.availableUpdateVersion != nil {
                             Button("다운로드 열기") { vm.openUpdatePage() }
                                 .buttonStyle(.borderedProminent)
-                                .tint(.primary)
                         } else {
                             Button(vm.isCheckingUpdate ? "확인 중..." : "업데이트 확인") {
                                 vm.checkForUpdates(silent: false)
