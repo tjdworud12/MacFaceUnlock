@@ -446,6 +446,19 @@ private struct PasswordStepView: View {
 
                     Button(L10n.t("저장", "Save")) { vm.savePassword() }
                         .buttonStyle(.borderedProminent)
+                        .disabled(vm.passwordContainsNonASCII)
+                }
+
+                if vm.passwordContainsNonASCII {
+                    Label(
+                        L10n.t(
+                            "한글 등 비ASCII 문자가 감지되었습니다. 영문(ABC)으로 전환 후 다시 입력해 주세요.",
+                            "Non-ASCII characters detected. Switch to an English (ABC) input source and re-enter."
+                        ),
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.orange)
                 }
 
                 Label(
@@ -459,6 +472,9 @@ private struct PasswordStepView: View {
             }
             .padding(16)
             .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+            .onAppear {
+                vm.switchInputSourceToASCIIForPassword()
+            }
         }
     }
 }

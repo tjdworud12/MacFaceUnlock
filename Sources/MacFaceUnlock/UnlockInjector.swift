@@ -132,7 +132,8 @@ final class UnlockInjector {
 
     /// Switches to an ASCII-capable keyboard input source if the current one is not ASCII-capable.
     /// Returns the previous input source to restore after submitting, or `nil` if no switch occurred.
-    private static func switchToASCIIInputSourceIfNeeded() -> TISInputSource? {
+    @discardableResult
+    static func switchToASCIIInputSourceIfNeeded() -> TISInputSource? {
         let switched: (prev: TISInputSource?, didSwitch: Bool) = onMainSync {
             guard let currentUnmanaged = TISCopyCurrentKeyboardInputSource() else { return (nil, false) }
             let current = currentUnmanaged.takeRetainedValue()

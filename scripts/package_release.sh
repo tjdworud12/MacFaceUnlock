@@ -7,7 +7,7 @@ set -euo pipefail
 #   VERSION=0.2.1 ./scripts/package_release.sh
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="${VERSION:-0.4.4}"
+VERSION="${VERSION:-0.4.5}"
 ARCH="$(uname -m)"
 DIST_DIR="$PROJECT_DIR/dist"
 APP_BUNDLE="$DIST_DIR/MacFaceUnlock.app"

@@ -299,6 +299,14 @@ final class AppViewModel {
         }
     }
 
+    var passwordContainsNonASCII: Bool {
+        !passwordInput.isEmpty && !ASCIIKeyMap.isPureASCII(passwordInput)
+    }
+
+    func switchInputSourceToASCIIForPassword() {
+        _ = UnlockInjector.switchToASCIIInputSourceIfNeeded()
+    }
+
     func savePassword() {
         errorMessage = nil
         let value = passwordInput
@@ -306,6 +314,15 @@ final class AppViewModel {
             errorMessage = L10n.t(
                 "비밀번호를 입력하거나 [다음]으로 건너뛰세요.",
                 "Enter your password or click Next to skip."
+            )
+            return
+        }
+        guard ASCIIKeyMap.isPureASCII(value) else {
+            passwordInput = ""
+            AppLogger.shared.log(category: "password", "rejected non-ASCII password input")
+            errorMessage = L10n.t(
+                "한글 등 비ASCII 문자가 포함되어 저장하지 않았습니다. 영문(ABC) 상태에서 다시 입력해 주세요.",
+                "Password contains non-ASCII characters and was not saved. Switch to an English (ABC) input source and try again."
             )
             return
         }
