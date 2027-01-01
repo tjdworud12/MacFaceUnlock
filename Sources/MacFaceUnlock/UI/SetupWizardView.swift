@@ -1,3 +1,4 @@
+import MacFaceUnlockCore
 import SwiftUI
 
 struct SetupWizardView: View {
@@ -515,6 +516,31 @@ private struct FinishStepView: View {
                             vm.addCurrentTrustedNetwork()
                         }
                         .controlSize(.small)
+                    }
+
+                    if vm.isTrustedNetworkEmptyAndEnabled {
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundStyle(.orange)
+                                .font(.caption)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(
+                                    L10n.t(
+                                        "등록된 신뢰 네트워크가 없어 자동 잠금 해제가 차단(Fail-closed) 상태입니다. 현재 네트워크를 등록하거나 제한을 끄세요.",
+                                        "No trusted networks registered — auto-unlock is blocked (fail-closed). Add the current network or turn the guard off."
+                                    )
+                                )
+                                .font(.caption)
+                                .foregroundStyle(.primary)
+                                Button(L10n.t("신뢰 네트워크 제한 끄기", "Disable Guard")) {
+                                    vm.setTrustedNetworkEnabled(false)
+                                }
+                                .controlSize(.mini)
+                            }
+                        }
+                        .padding(8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
                     }
 
                     ForEach(vm.trustedNetworkEntries) { entry in

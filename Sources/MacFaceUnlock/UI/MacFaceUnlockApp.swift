@@ -1,4 +1,5 @@
 import AppKit
+import MacFaceUnlockCore
 import SwiftUI
 
 struct MacFaceUnlockApp: App {

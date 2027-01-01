@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import Foundation
+import MacFaceUnlockCore
 import Observation
 import ServiceManagement
 
@@ -72,6 +73,11 @@ final class AppViewModel {
     // Trusted Network guard state (SHA-256 gateway IP+MAC, zero Location permission)
     var trustedNetworkEnabled = false
     var trustedNetworkEntries: [TrustedNetworkEntry] = []
+    var lastNetworkSkipReason: String?
+
+    var isTrustedNetworkEmptyAndEnabled: Bool {
+        TrustedNetworkConfig(enabled: trustedNetworkEnabled, entries: trustedNetworkEntries).isBlockingDueToEmptyList
+    }
 
     private let keychain = KeychainStore()
     private let templateStore = FaceTemplateStore()
@@ -108,9 +114,20 @@ final class AppViewModel {
         axTrusted = UnlockInjector.isAccessibilityTrusted(prompt: false)
         guardState = GuardState.load()
         launchAtLogin = (SMAppService.mainApp.status == .enabled)
-        let netCfg = networkStore.load()
-        trustedNetworkEnabled = netCfg.enabled
-        trustedNetworkEntries = netCfg.entries
+        switch networkStore.loadResult() {
+        case let .success(netCfg):
+            trustedNetworkEnabled = netCfg.enabled
+            trustedNetworkEntries = netCfg.entries
+        case let .failure(err):
+            trustedNetworkEnabled = false
+            trustedNetworkEntries = []
+            let msg = L10n.t(
+                "신뢰 네트워크 설정 파일(trusted_networks.json) 손상/읽기 실패 — 자동 잠금 해제 차단 중 (\(err.localizedDescription))",
+                "Trusted network config (trusted_networks.json) is corrupt/unreadable — auto-unlock blocked (\(err.localizedDescription))"
+            )
+            errorMessage = msg
+            lastNetworkSkipReason = msg
+        }
 
         let cam = AVCaptureDevice.authorizationStatus(for: .video)
         switch cam {
@@ -390,16 +407,31 @@ final class AppViewModel {
             let m = LockWakeMonitor(dryRun: false) { msg in
                 Task { @MainActor in
                     vm.statusMessage = msg
+                    if msg.contains("[네트워크]") {
+                        vm.lastNetworkSkipReason = msg
+                    } else if msg.contains("얼굴 검증 시작") || msg.contains("검증 완료") || msg.contains("화면 잠금 해제") {
+                        vm.lastNetworkSkipReason = nil
+                    }
                     vm.refreshStatus()
                 }
             }
             m.start()
             monitor = m
             isListening = true
-            statusMessage = L10n.t(
-                "자동 잠금 해제 감시 중 (잠금 후 복귀/깨어남 시 동작)",
-                "Monitoring active (triggers on wake or return while locked)"
-            )
+            if isTrustedNetworkEmptyAndEnabled {
+                let warn = L10n.t(
+                    "주의: 신뢰 네트워크 목록이 비어 있어 자동 잠금 해제가 차단됩니다. 네트워크를 등록하거나 제한을 끄세요.",
+                    "Warning: Trusted network list is empty — auto-unlock is blocked. Add a network or disable the guard."
+                )
+                errorMessage = warn
+                lastNetworkSkipReason = warn
+                statusMessage = ""
+            } else {
+                statusMessage = L10n.t(
+                    "자동 잠금 해제 감시 중 (잠금 후 복귀/깨어남 시 동작)",
+                    "Monitoring active (triggers on wake or return while locked)"
+                )
+            }
         }
     }
 
@@ -418,9 +450,20 @@ final class AppViewModel {
             let cfg = try networkStore.setEnabled(enabled)
             trustedNetworkEnabled = cfg.enabled
             trustedNetworkEntries = cfg.entries
-            statusMessage = enabled
-                ? L10n.t("신뢰 네트워크 제한이 켜졌습니다.", "Trusted network restriction enabled.")
-                : L10n.t("신뢰 네트워크 제한이 꺼졌습니다.", "Trusted network restriction disabled.")
+            if cfg.isBlockingDueToEmptyList {
+                let warn = L10n.t(
+                    "신뢰 네트워크 제한이 켜졌지만 등록된 네트워크가 없습니다. 현재 네트워크를 등록하기 전까지 자동 잠금 해제가 차단됩니다.",
+                    "Trusted network guard is ON, but no networks are registered. Auto-unlock is blocked until you add one."
+                )
+                errorMessage = warn
+                lastNetworkSkipReason = warn
+                statusMessage = ""
+            } else {
+                lastNetworkSkipReason = nil
+                statusMessage = enabled
+                    ? L10n.t("신뢰 네트워크 제한이 켜졌습니다.", "Trusted network restriction enabled.")
+                    : L10n.t("신뢰 네트워크 제한이 꺼졌습니다.", "Trusted network restriction disabled.")
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -428,22 +471,36 @@ final class AppViewModel {
 
     func addCurrentTrustedNetwork() {
         errorMessage = nil
-        do {
-            guard let res = try networkStore.addCurrentNetwork() else {
-                errorMessage = L10n.t(
-                    "현재 네트워크 게이트웨이를 감지할 수 없습니다.",
-                    "Could not detect current network gateway."
-                )
-                return
+        statusMessage = L10n.t("현재 네트워크 게이트웨이 확인 중...", "Detecting current network gateway...")
+        let vm = self
+        let store = networkStore
+        Task.detached {
+            do {
+                let result = try store.addCurrentNetworkDetailed()
+                await MainActor.run {
+                    switch result {
+                    case let .failure(err):
+                        let detail = err.localizedDescription
+                        fputs("[trusted-network] \(detail)\n", stderr)
+                        vm.statusMessage = ""
+                        vm.errorMessage = detail
+                    case let .success(res):
+                        vm.trustedNetworkEnabled = res.config.enabled
+                        vm.trustedNetworkEntries = res.config.entries
+                        vm.lastNetworkSkipReason = nil
+                        vm.statusMessage = L10n.t(
+                            "신뢰 네트워크 등록 완료 (\(res.added.label))",
+                            "Added trusted network (\(res.added.label))"
+                        )
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    fputs("[trusted-network] \(error.localizedDescription)\n", stderr)
+                    vm.statusMessage = ""
+                    vm.errorMessage = error.localizedDescription
+                }
             }
-            trustedNetworkEnabled = res.config.enabled
-            trustedNetworkEntries = res.config.entries
-            statusMessage = L10n.t(
-                "신뢰 네트워크 등록 완료 (\(res.added.label))",
-                "Added trusted network (\(res.added.label))"
-            )
-        } catch {
-            errorMessage = error.localizedDescription
         }
     }
 
@@ -453,6 +510,15 @@ final class AppViewModel {
             let cfg = try networkStore.removeEntry(id: id)
             trustedNetworkEnabled = cfg.enabled
             trustedNetworkEntries = cfg.entries
+            if cfg.isBlockingDueToEmptyList {
+                let warn = L10n.t(
+                    "마지막 신뢰 네트워크가 삭제되어 자동 잠금 해제가 차단됩니다. 네트워크를 다시 등록하거나 제한을 끄세요.",
+                    "Last trusted network removed — auto-unlock is now blocked. Add a network or disable the guard."
+                )
+                errorMessage = warn
+                lastNetworkSkipReason = warn
+                statusMessage = ""
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -467,6 +533,7 @@ final class AppViewModel {
             networkStore.clearAll()
             trustedNetworkEnabled = false
             trustedNetworkEntries = []
+            lastNetworkSkipReason = nil
             var state = GuardState.load()
             state.clearLockout()
             state.lastEvent = "reset_full_gui"

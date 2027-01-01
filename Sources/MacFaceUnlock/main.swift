@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import Foundation
+import MacFaceUnlockCore
 
 // MARK: - Helpers
 

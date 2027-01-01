@@ -1,3 +1,4 @@
+import MacFaceUnlockCore
 import SwiftUI
 
 struct MenuBarView: View {
@@ -18,6 +19,21 @@ struct MenuBarView: View {
                 Text(reason)
                     .font(.caption2)
                     .foregroundStyle(.red)
+            }
+
+            if vm.isTrustedNetworkEmptyAndEnabled {
+                Text(
+                    L10n.t(
+                        "⚠ 신뢰 네트워크가 비어 있어 자동 해제가 차단됩니다.",
+                        "⚠ Trusted network list is empty — auto-unlock is blocked."
+                    )
+                )
+                .font(.caption2)
+                .foregroundStyle(.red)
+            } else if let skipReason = vm.lastNetworkSkipReason {
+                Text(skipReason)
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
             }
 
             Divider()

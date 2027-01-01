@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import MacFaceUnlockCore
 
 enum FaceTemplateError: LocalizedError {
     case missingTemplate

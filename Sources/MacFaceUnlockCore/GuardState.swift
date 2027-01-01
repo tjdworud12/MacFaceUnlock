@@ -2,30 +2,44 @@ import Foundation
 
 /// Persists non-secret operational state for failure lockout & cooldown.
 /// Never stores passwords, face templates, or raw camera frames.
-struct GuardState: Codable {
-    static let maxConsecutiveFailures = 2
-    static let defaultCooldownSeconds: TimeInterval = 15 * 60
+public struct GuardState: Codable, Sendable {
+    public static let maxConsecutiveFailures = 2
+    public static let defaultCooldownSeconds: TimeInterval = 15 * 60
 
-    var consecutiveFailures: Int
-    var disabled: Bool
-    var cooldownUntil: Date?
-    var lastEvent: String
-    var lastUpdated: Date
+    public var consecutiveFailures: Int
+    public var disabled: Bool
+    public var cooldownUntil: Date?
+    public var lastEvent: String
+    public var lastUpdated: Date
 
-    static var appSupportDirectory: URL {
+    public init(
+        consecutiveFailures: Int,
+        disabled: Bool,
+        cooldownUntil: Date?,
+        lastEvent: String,
+        lastUpdated: Date
+    ) {
+        self.consecutiveFailures = consecutiveFailures
+        self.disabled = disabled
+        self.cooldownUntil = cooldownUntil
+        self.lastEvent = lastEvent
+        self.lastUpdated = lastUpdated
+    }
+
+    public static var appSupportDirectory: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         return base.appendingPathComponent("MacFaceUnlock", isDirectory: true)
     }
 
-    static var stateFileURL: URL {
+    public static var stateFileURL: URL {
         appSupportDirectory.appendingPathComponent("state.json")
     }
 
-    static var templateFileURL: URL {
+    public static var templateFileURL: URL {
         appSupportDirectory.appendingPathComponent("template.enc")
     }
 
-    static func ensureAppSupportDirectory() throws {
+    public static func ensureAppSupportDirectory() throws {
         let dir = appSupportDirectory
         let fm = FileManager.default
         if !fm.fileExists(atPath: dir.path) {
@@ -37,7 +51,7 @@ struct GuardState: Codable {
         }
     }
 
-    static func load() -> GuardState {
+    public static func load() -> GuardState {
         let url = stateFileURL
         guard let data = try? Data(contentsOf: url) else {
             return GuardState(
@@ -62,7 +76,7 @@ struct GuardState: Codable {
         )
     }
 
-    func save() throws {
+    public func save() throws {
         try Self.ensureAppSupportDirectory()
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -74,7 +88,7 @@ struct GuardState: Codable {
     }
 
     /// Returns true if verification is currently blocked due to auto-disable or active cooldown.
-    func isBlocked(now: Date = Date()) -> (blocked: Bool, reason: String?) {
+    public func isBlocked(now: Date = Date()) -> (blocked: Bool, reason: String?) {
         if let until = cooldownUntil, now < until {
             let remaining = Int(ceil(until.timeIntervalSince(now)))
             return (true, "쿨다운 중 (남은 시간: \(remaining)초). 연속 실패로 자동 비활성화됨.")
@@ -85,7 +99,7 @@ struct GuardState: Codable {
         return (false, nil)
     }
 
-    mutating func recordSuccess(event: String = "verify_success") {
+    public mutating func recordSuccess(event: String = "verify_success") {
         consecutiveFailures = 0
         disabled = false
         cooldownUntil = nil
@@ -94,7 +108,7 @@ struct GuardState: Codable {
     }
 
     /// Increments failure counter. At 2 consecutive failures, disables auto-unlock and sets cooldown.
-    mutating func recordFailure(
+    public mutating func recordFailure(
         event: String,
         cooldownSeconds: TimeInterval = Self.defaultCooldownSeconds
     ) {
@@ -108,7 +122,7 @@ struct GuardState: Codable {
         }
     }
 
-    mutating func clearLockout() {
+    public mutating func clearLockout() {
         consecutiveFailures = 0
         disabled = false
         cooldownUntil = nil

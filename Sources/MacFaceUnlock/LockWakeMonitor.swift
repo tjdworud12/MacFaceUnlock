@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import MacFaceUnlockCore
 
 /// Shared lock-screen / wake / user-return detector used by both CLI `listen`
 /// and the SwiftUI menu bar app. Runs a lightweight 0.35s timer ONLY while locked.
@@ -190,7 +191,7 @@ final class LockWakeMonitor {
         if !dryRun {
             let netCheck = TrustedNetworkStore().isCurrentNetworkAllowed()
             if !netCheck.allowed {
-                emit("트리거 무시(\(source)): \(netCheck.reason ?? "신뢰 네트워크 아님")")
+                emit("트리거 무시(\(source)) [네트워크]: \(netCheck.reason ?? "신뢰 네트워크 아님")")
                 lastTriggerAt = now
                 return
             }

@@ -1,0 +1,217 @@
+import Foundation
+
+private var failures = 0
+private var passed = 0
+
+private func expect(_ condition: @autoclosure () -> Bool, _ message: String, line: Int = #line) {
+    if condition() {
+        passed += 1
+    } else {
+        failures += 1
+        fputs("FAIL (line \(line)): \(message)\n", stderr)
+    }
+}
+
+private func runTests() throws {
+    let tempDir = FileManager.default.temporaryDirectory
+        .appendingPathComponent("MacFaceUnlockChecks-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: tempDir) }
+    let configURL = tempDir.appendingPathComponent("trusted_networks.json")
+    let previousLang = L10n.current
+    defer { L10n.current = previousLang }
+    L10n.current = .en
+
+    // 1. parseField
+    let routeOutput = """
+       route to: default
+    destination: default
+           mask: default
+        gateway: 172.30.1.254
+      interface: en0
+          flags: <UP,GATEWAY,DONE,STATIC,PRCLONING,GLOBAL>
+    """
+    expect(TrustedNetworkStore.parseField(in: routeOutput, key: "gateway:") == "172.30.1.254", "parseField gateway")
+    expect(TrustedNetworkStore.parseField(in: routeOutput, key: "interface:") == "en0", "parseField interface")
+    expect(TrustedNetworkStore.parseField(in: routeOutput, key: "missing:") == nil, "parseField missing")
+    expect(TrustedNetworkStore.parseField(in: "  gateway:   \n", key: "gateway:") == nil, "parseField empty")
+
+    // 2. parseMAC
+    expect(
+        TrustedNetworkStore.parseMAC(in: "? (172.30.1.12) at 4:e4:b6:58:c9:e on en0 ifscope [ethernet]", matchingIP: "172.30.1.12") == "04:e4:b6:58:c9:0e",
+        "parseMAC normalizes single-digit hex octets"
+    )
+    expect(TrustedNetworkStore.parseMAC(in: "? (172.30.1.254) at (incomplete) on en0 ifscope [ethernet]") == nil, "parseMAC rejects incomplete")
+    expect(TrustedNetworkStore.parseMAC(in: "172.30.1.254 (172.30.1.254) -- no entry") == nil, "parseMAC rejects no entry")
+    expect(TrustedNetworkStore.parseMAC(in: "? (172.30.1.254) at zz:11:22:33:44:55 on en0") == nil, "parseMAC rejects non-hex")
+    expect(TrustedNetworkStore.parseMAC(in: "? (172.30.1.254) at 11:22:33:44 on en0") == nil, "parseMAC rejects short MAC")
+
+    let fullTable = """
+    ? (172.30.1.12) at 4:e4:b6:58:c9:3e on en0 ifscope [ethernet]
+    ? (172.30.1.254) at 60:29:d5:ae:32:e6 on en0 ifscope [ethernet]
+    """
+    expect(TrustedNetworkStore.parseMAC(in: fullTable, matchingIP: "172.30.1.254") == "60:29:d5:ae:32:e6", "parseMAC matches target IP")
+    expect(TrustedNetworkStore.parseMAC(in: fullTable, matchingIP: "172.30.1.1") == nil, "parseMAC returns nil for unmatched IP")
+
+    // 3. computeHash
+    let h1 = TrustedNetworkStore.computeHash(gatewayIP: "172.30.1.254", gatewayMAC: "60:29:D5:AE:32:E6")
+    let h2 = TrustedNetworkStore.computeHash(gatewayIP: "172.30.1.254", gatewayMAC: "60:29:d5:ae:32:e6")
+    expect(h1 == h2 && h1.count == 64, "computeHash case-insensitive SHA-256")
+
+    // 4. Policy checks
+    let disabledStore = TrustedNetworkStore(configURL: configURL)
+    expect(disabledStore.isCurrentNetworkAllowed().allowed, "disabled policy allows empty list")
+
+    _ = try disabledStore.setEnabled(true)
+    expect(disabledStore.load().isBlockingDueToEmptyList, "isBlockingDueToEmptyList true when enabled+empty")
+    let emptyCheck = disabledStore.isCurrentNetworkAllowed()
+    expect(!emptyCheck.allowed, "enabled+empty blocks auto-unlock")
+    expect(emptyCheck.reason?.contains("No trusted networks") == true, "enabled+empty returns clear reason")
+
+    let home = CurrentNetworkInfo(
+        interface: "en0",
+        gatewayIP: "192.168.0.1",
+        gatewayMAC: "aa:bb:cc:dd:ee:01",
+        hash: TrustedNetworkStore.computeHash(gatewayIP: "192.168.0.1", gatewayMAC: "aa:bb:cc:dd:ee:01"),
+        displayLabel: "GW 192.168.0.1 · *:EE:01"
+    )
+    let cafe = CurrentNetworkInfo(
+        interface: "en0",
+        gatewayIP: "10.0.0.1",
+        gatewayMAC: "11:22:33:44:55:66",
+        hash: TrustedNetworkStore.computeHash(gatewayIP: "10.0.0.1", gatewayMAC: "11:22:33:44:55:66"),
+        displayLabel: "GW 10.0.0.1 · *:55:66"
+    )
+    let homeStore = TrustedNetworkStore(configURL: configURL, detector: { .success(home) })
+    let addRes = try homeStore.addCurrentNetworkDetailed()
+    if case .success = addRes {
+        expect(true, "addCurrentNetworkDetailed succeeded")
+    } else {
+        expect(false, "addCurrentNetworkDetailed failed unexpectedly")
+    }
+    expect(homeStore.isCurrentNetworkAllowed().allowed, "matching trusted network allowed")
+
+    let cafeStore = TrustedNetworkStore(configURL: configURL, detector: { .success(cafe) })
+    let cafeCheck = cafeStore.isCurrentNetworkAllowed()
+    expect(!cafeCheck.allowed && cafeCheck.reason?.contains("Untrusted network") == true, "untrusted network blocked with reason")
+
+    // 4b. Corrupt JSON must fail-closed with diagnostic reason (never silent fail-open)
+    let corruptURL = tempDir.appendingPathComponent("corrupt_networks.json")
+    try Data("{ not valid json".utf8).write(to: corruptURL)
+    let corruptStore = TrustedNetworkStore(configURL: corruptURL)
+    if case .failure = corruptStore.loadResult() {
+        expect(true, "loadResult returns failure on corrupt JSON")
+    } else {
+        expect(false, "loadResult should fail on corrupt JSON")
+    }
+    let corruptCheck = corruptStore.isCurrentNetworkAllowed()
+    expect(!corruptCheck.allowed, "corrupt JSON fails closed")
+    expect(corruptCheck.reason?.contains("corrupt/unreadable") == true, "corrupt JSON reports diagnostic reason")
+
+    // 5. Detection error propagation
+    let failStore = TrustedNetworkStore(
+        configURL: configURL,
+        detector: {
+            .failure(.commandFailed(command: "/sbin/route -n get default", exitCode: 64, stderr: "not in table"))
+        }
+    )
+    let failCheck = failStore.isCurrentNetworkAllowed()
+    expect(!failCheck.allowed, "detection failure blocks (fail-closed)")
+    expect(failCheck.reason?.contains("code=64") == true, "detection failure includes exit code")
+    expect(failCheck.reason?.contains("not in table") == true, "detection failure includes stderr")
+
+    // 6. arp -an fallback
+    let fallbackRunner: NetworkCommandRunner = { path, args, _ in
+        if path == "/sbin/route" {
+            return CommandResult(exitCode: 0, stdout: "  gateway: 172.30.1.254\n  interface: en0\n", stderr: "")
+        }
+        if path == "/usr/sbin/arp" && args == ["-n", "172.30.1.254"] {
+            return CommandResult(exitCode: 0, stdout: "? (172.30.1.254) at (incomplete) on en0\n", stderr: "")
+        }
+        if path == "/usr/sbin/arp" && args == ["-an"] {
+            return CommandResult(exitCode: 0, stdout: "? (172.30.1.254) at 60:29:d5:ae:32:e6 on en0 ifscope [ethernet]\n", stderr: "")
+        }
+        return CommandResult(exitCode: 1, stdout: "", stderr: "unexpected")
+    }
+    if case let .success(info) = TrustedNetworkStore.detectCurrentNetworkDetailed(runner: fallbackRunner) {
+        expect(info.gatewayMAC == "60:29:d5:ae:32:e6", "arp -an fallback resolves MAC")
+    } else {
+        expect(false, "arp -an fallback should succeed")
+    }
+
+    // 7. Missing gateway / launch error
+    let missingGWRunner: NetworkCommandRunner = { _, _, _ in
+        CommandResult(exitCode: 0, stdout: "route to: default\ninterface: utun0\n", stderr: "")
+    }
+    if case .failure(.missingGateway) = TrustedNetworkStore.detectCurrentNetworkDetailed(runner: missingGWRunner) {
+        expect(true, "missingGateway reported explicitly")
+    } else {
+        expect(false, "expected missingGateway error")
+    }
+
+    let launchErrRunner: NetworkCommandRunner = { _, _, _ in
+        CommandResult(exitCode: -1, stdout: "", stderr: "", launchError: "No such file")
+    }
+    if case .failure(.commandLaunchFailed) = TrustedNetworkStore.detectCurrentNetworkDetailed(runner: launchErrRunner) {
+        expect(true, "commandLaunchFailed reported explicitly")
+    } else {
+        expect(false, "expected commandLaunchFailed error")
+    }
+
+    // 8. Real subprocess safety: large stdout (no deadlock), non-zero+stderr, timeout, missing binary
+    let bigOut = TrustedNetworkStore.runCommand("/usr/bin/python3", ["-c", "print('A' * 131072)"], timeout: 5.0)
+    expect(bigOut.succeeded && bigOut.stdout.count >= 131072, "large stdout (>128KB) does not deadlock")
+
+    let errOut = TrustedNetworkStore.runCommand("/usr/bin/python3", ["-c", "import sys; sys.stderr.write('boom'); sys.exit(42)"], timeout: 5.0)
+    expect(!errOut.succeeded && errOut.exitCode == 42 && errOut.stderr == "boom", "non-zero exit and stderr captured")
+
+    let start = Date()
+    let timedOut = TrustedNetworkStore.runCommand("/bin/sleep", ["5"], timeout: 0.4)
+    expect(timedOut.timedOut && Date().timeIntervalSince(start) < 2.5, "timeout terminates hung subprocess")
+
+    let sigtermStart = Date()
+    let sigtermIgnored = TrustedNetworkStore.runCommand(
+        "/usr/bin/python3",
+        ["-c", "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(10)"],
+        timeout: 0.4
+    )
+    expect(
+        sigtermIgnored.timedOut && Date().timeIntervalSince(sigtermStart) < 3.0,
+        "timeout escalates SIGTERM to SIGKILL when process ignores SIGTERM"
+    )
+
+    let missingBin = TrustedNetworkStore.runCommand("/nonexistent/binary/path", [], timeout: 2.0)
+    expect(!missingBin.succeeded && missingBin.launchError != nil, "missing binary returns launchError")
+
+    // 9. Live host smoke check
+    let live = TrustedNetworkStore.detectCurrentNetworkDetailed()
+    switch live {
+    case let .success(info):
+        expect(!info.gatewayIP.isEmpty && info.gatewayMAC.count == 17 && info.hash.count == 64, "live detect returns valid IP/MAC/hash")
+    case let .failure(err):
+        expect(!(err.errorDescription ?? "").isEmpty, "live detect failure has diagnostic message")
+    }
+
+    // 10. GuardState sanity
+    var state = GuardState(consecutiveFailures: 0, disabled: false, cooldownUntil: nil, lastEvent: "init", lastUpdated: Date())
+    state.recordFailure(event: "f1")
+    expect(!state.isBlocked().blocked, "1 failure does not block")
+    state.recordFailure(event: "f2", cooldownSeconds: 60)
+    expect(state.isBlocked().blocked, "2 consecutive failures block")
+    state.clearLockout()
+    expect(!state.isBlocked().blocked, "clearLockout unblocks")
+}
+
+@main
+struct CoreChecks {
+    static func main() {
+        do {
+            try runTests()
+            print("CORE CHECKS: \(passed) passed, \(failures) failed")
+            exit(failures == 0 ? 0 : 1)
+        } catch {
+            fputs("FATAL: \(error)\n", stderr)
+            exit(2)
+        }
+    }
+}

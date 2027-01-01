@@ -7,11 +7,20 @@ let package = Package(
         .macOS(.v14)
     ],
     products: [
+        .library(name: "MacFaceUnlockCore", targets: ["MacFaceUnlockCore"]),
         .executable(name: "MacFaceUnlock", targets: ["MacFaceUnlock"])
     ],
     targets: [
+        .target(
+            name: "MacFaceUnlockCore",
+            path: "Sources/MacFaceUnlockCore",
+            linkerSettings: [
+                .linkedFramework("CryptoKit")
+            ]
+        ),
         .executableTarget(
             name: "MacFaceUnlock",
+            dependencies: ["MacFaceUnlockCore"],
             path: "Sources/MacFaceUnlock",
             linkerSettings: [
                 .linkedFramework("AVFoundation"),
@@ -25,6 +34,11 @@ let package = Package(
                 .linkedFramework("SwiftUI"),
                 .linkedFramework("ServiceManagement")
             ]
+        ),
+        .testTarget(
+            name: "MacFaceUnlockTests",
+            dependencies: ["MacFaceUnlockCore"],
+            path: "Tests/MacFaceUnlockTests"
         )
     ]
 )
