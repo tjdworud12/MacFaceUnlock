@@ -28,3 +28,4 @@ Canonical engineering rules for AI coding agents working in this repository (inc
 - Keychain ACL: pre-check both template key and login password on monitoring start so prompts never stall behind the lock screen.
 - `CGSSessionScreenIsLocked`: double-check real lock state before camera verification and before `CGEvent` typing.
 - SwiftUI light mode: avoid `.tint(.primary)` on `.borderedProminent` buttons.
+- Carbon `HIToolbox` `TIS*` APIs (`TISCopyCurrentKeyboardInputSource`, `TISGetInputSourceProperty`, `TISSelectInputSource`): assert the **main queue** — calling from a background queue crashes with `SIGTRAP` (`_dispatch_assert_queue_fail`). Always wrap in `DispatchQueue.main.sync` (guarded by `Thread.isMainThread`).

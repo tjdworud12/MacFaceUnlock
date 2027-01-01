@@ -27,6 +27,15 @@ struct SetupWizardView: View {
         .task {
             vm.refreshStatus()
         }
+        .onAppear {
+            // Show Dock icon and enable Cmd+Tab while the Setup Wizard is open.
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        .onDisappear {
+            // Return to menu-bar-only accessory mode once the Setup Wizard closes.
+            NSApp.setActivationPolicy(.accessory)
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             vm.refreshStatus()
         }

@@ -48,11 +48,12 @@ final class UnlockInjector {
 
         // Switch to an ASCII-capable input source (e.g., ABC / U.S.) when Korean or another
         // non-ASCII IME is active so password keystrokes are not swallowed or composed as Hangul.
+        // HIToolbox TIS APIs assert the main queue, so always invoke them on the main thread.
         let previousInputSource = Self.switchToASCIIInputSourceIfNeeded()
         defer {
             if let prev = previousInputSource {
                 usleep(30_000)
-                TISSelectInputSource(prev)
+                Self.selectInputSourceOnMain(prev)
             }
         }
 
@@ -112,30 +113,53 @@ final class UnlockInjector {
         retUp.post(tap: .cghidEventTap)
     }
 
+    /// Runs a HIToolbox/TIS closure on the main thread without deadlocking if already on main.
+    private static func onMainSync<T>(_ work: () -> T) -> T {
+        if Thread.isMainThread {
+            return work()
+        }
+        return DispatchQueue.main.sync(execute: work)
+    }
+
+    private static func selectInputSourceOnMain(_ source: TISInputSource) {
+        onMainSync {
+            let status = TISSelectInputSource(source)
+            if status != noErr {
+                AppLogger.shared.log(category: "unlock", "failed to restore input source (OSStatus=\(status))")
+            }
+        }
+    }
+
     /// Switches to an ASCII-capable keyboard input source if the current one is not ASCII-capable.
     /// Returns the previous input source to restore after submitting, or `nil` if no switch occurred.
     private static func switchToASCIIInputSourceIfNeeded() -> TISInputSource? {
-        guard let currentUnmanaged = TISCopyCurrentKeyboardInputSource() else { return nil }
-        let current = currentUnmanaged.takeRetainedValue()
-        if let rawPtr = TISGetInputSourceProperty(current, kTISPropertyInputSourceIsASCIICapable) {
-            let isASCII = Unmanaged<CFBoolean>.fromOpaque(rawPtr).takeUnretainedValue() == kCFBooleanTrue
-            if isASCII {
-                return nil
+        let switched: (prev: TISInputSource?, didSwitch: Bool) = onMainSync {
+            guard let currentUnmanaged = TISCopyCurrentKeyboardInputSource() else { return (nil, false) }
+            let current = currentUnmanaged.takeRetainedValue()
+            if let rawPtr = TISGetInputSourceProperty(current, kTISPropertyInputSourceIsASCIICapable) {
+                let isASCII = Unmanaged<CFBoolean>.fromOpaque(rawPtr).takeUnretainedValue() == kCFBooleanTrue
+                if isASCII {
+                    return (nil, false)
+                }
             }
-        }
 
-        guard let asciiUnmanaged = TISCopyCurrentASCIICapableKeyboardInputSource() else {
-            AppLogger.shared.log(category: "unlock", "no ASCII-capable input source available to switch")
-            return nil
+            guard let asciiUnmanaged = TISCopyCurrentASCIICapableKeyboardInputSource() else {
+                AppLogger.shared.log(category: "unlock", "no ASCII-capable input source available to switch")
+                return (nil, false)
+            }
+            let asciiSource = asciiUnmanaged.takeRetainedValue()
+            let status = TISSelectInputSource(asciiSource)
+            if status == noErr {
+                AppLogger.shared.log(category: "unlock", "temporarily switched input source to ASCII-capable layout")
+                return (current, true)
+            }
+            AppLogger.shared.log(category: "unlock", "failed to switch input source to ASCII (OSStatus=\(status))")
+            return (nil, false)
         }
-        let asciiSource = asciiUnmanaged.takeRetainedValue()
-        let status = TISSelectInputSource(asciiSource)
-        if status == noErr {
-            AppLogger.shared.log(category: "unlock", "temporarily switched input source to ASCII-capable layout")
+        if switched.didSwitch {
             usleep(25_000)
-            return current
+            return switched.prev
         }
-        AppLogger.shared.log(category: "unlock", "failed to switch input source to ASCII (OSStatus=\(status))")
         return nil
     }
 }
