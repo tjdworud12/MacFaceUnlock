@@ -1,0 +1,190 @@
+import AppKit
+import CoreGraphics
+import Foundation
+
+/// Shared lock-screen / wake / user-return detector used by both CLI `listen`
+/// and the SwiftUI menu bar app. Runs a lightweight 0.35s timer ONLY while locked.
+final class LockWakeMonitor {
+    private let dryRun: Bool
+    private let onStatusChange: ((String) -> Void)?
+    private var isScreenLocked = false
+    private var isVerifying = false
+    private var isRunning = false
+    private var wasDisplayAsleep = false
+    private var lastIdleSeconds: Double = 0.0
+    private var lockedAt: Date = Date.distantPast
+    private var lastTriggerAt: Date = Date.distantPast
+    private var monitorTimer: DispatchSourceTimer?
+    private var wsObservers: [NSObjectProtocol] = []
+    private var distObservers: [NSObjectProtocol] = []
+    private let queue = DispatchQueue(label: "com.neoglance.listener")
+
+    private static let anyInputEvent = CGEventType(rawValue: UInt32.max)!
+
+    init(dryRun: Bool, onStatusChange: ((String) -> Void)? = nil) {
+        self.dryRun = dryRun
+        self.onStatusChange = onStatusChange
+    }
+
+    var active: Bool { isRunning }
+
+    func start() {
+        guard !isRunning else { return }
+        isRunning = true
+
+        let ws = NSWorkspace.shared.notificationCenter
+        let dist = DistributedNotificationCenter.default()
+
+        distObservers.append(
+            dist.addObserver(
+                forName: Notification.Name("com.apple.screenIsLocked"),
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                self?.onScreenLocked()
+            }
+        )
+
+        distObservers.append(
+            dist.addObserver(
+                forName: Notification.Name("com.apple.screenIsUnlocked"),
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                self?.onScreenUnlocked()
+            }
+        )
+
+        wsObservers.append(
+            ws.addObserver(
+                forName: NSWorkspace.didWakeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                self?.handleTrigger(source: "systemDidWake")
+            }
+        )
+
+        wsObservers.append(
+            ws.addObserver(
+                forName: NSWorkspace.screensDidWakeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                self?.handleTrigger(source: "screensDidWake")
+            }
+        )
+
+        emit("감시 시작 (dryRun=\(dryRun))")
+    }
+
+    func stop() {
+        guard isRunning else { return }
+        isRunning = false
+        stopLockMonitorTimer()
+
+        let ws = NSWorkspace.shared.notificationCenter
+        let dist = DistributedNotificationCenter.default()
+        for o in wsObservers { ws.removeObserver(o) }
+        for o in distObservers { dist.removeObserver(o) }
+        wsObservers.removeAll()
+        distObservers.removeAll()
+        emit("감시 중지")
+    }
+
+    deinit {
+        stop()
+    }
+
+    private func emit(_ msg: String) {
+        print("[listener] \(msg)")
+        onStatusChange?(msg)
+    }
+
+    private func onScreenLocked() {
+        isScreenLocked = true
+        lockedAt = Date()
+        wasDisplayAsleep = CGDisplayIsAsleep(CGMainDisplayID()) != 0
+        lastIdleSeconds = CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: Self.anyInputEvent)
+        emit("화면 잠금 감지 (displayAsleep=\(wasDisplayAsleep))")
+        startLockMonitorTimer()
+    }
+
+    private func onScreenUnlocked() {
+        isScreenLocked = false
+        stopLockMonitorTimer()
+        emit("화면 잠금 해제 감지")
+    }
+
+    private func startLockMonitorTimer() {
+        stopLockMonitorTimer()
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now() + 0.5, repeating: 0.35)
+        timer.setEventHandler { [weak self] in
+            self?.pollLockWakeSignals()
+        }
+        monitorTimer = timer
+        timer.resume()
+    }
+
+    private func stopLockMonitorTimer() {
+        monitorTimer?.cancel()
+        monitorTimer = nil
+    }
+
+    private func pollLockWakeSignals() {
+        guard isScreenLocked else {
+            stopLockMonitorTimer()
+            return
+        }
+
+        let displayAsleep = CGDisplayIsAsleep(CGMainDisplayID()) != 0
+        let idle = CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: Self.anyInputEvent)
+        let sinceLock = Date().timeIntervalSince(lockedAt)
+
+        if wasDisplayAsleep && !displayAsleep {
+            wasDisplayAsleep = false
+            lastIdleSeconds = idle
+            handleTrigger(source: "displayWake")
+            return
+        }
+        wasDisplayAsleep = displayAsleep
+
+        if !displayAsleep && sinceLock >= 2.5 && lastIdleSeconds >= 2.0 && idle < 0.6 {
+            lastIdleSeconds = idle
+            handleTrigger(source: "hidActivityAfterIdle")
+            return
+        }
+        lastIdleSeconds = idle
+    }
+
+    private func handleTrigger(source: String) {
+        let now = Date()
+        guard isScreenLocked || dryRun else { return }
+        guard !isVerifying else { return }
+        guard now.timeIntervalSince(lastTriggerAt) >= 8.0 else { return }
+
+        let state = GuardState.load()
+        if state.isBlocked(now: now).blocked {
+            emit("트리거 무시(\(source)): 자동 비활성화/쿨다운 중")
+            lastTriggerAt = now
+            return
+        }
+
+        lastTriggerAt = now
+        isVerifying = true
+        emit("깨어남/복귀 감지(\(source)) → 얼굴 검증 시작")
+
+        let isDryRun = self.dryRun
+        queue.async { [weak self] in
+            defer { self?.isVerifying = false }
+            Thread.sleep(forTimeInterval: 0.45)
+            let rc = runVerify(dryRun: isDryRun, timeoutSeconds: 5.5)
+            if rc == 0 {
+                self?.emit("검증 완료 (\(isDryRun ? "dry-run" : "잠금 해제 시도 완료"))")
+            } else {
+                self?.emit("검증 실패/폴백 (code=\(rc))")
+            }
+        }
+    }
+}

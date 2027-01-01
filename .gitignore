@@ -1,0 +1,15 @@
+# SwiftPM build artifacts
+.build/
+.swiftpm/
+Package.resolved
+
+# Local release outputs
+dist/
+
+# macOS metadata
+.DS_Store
+
+# Local runtime state / logs (defensive)
+*.log
+state.json
+template.enc
