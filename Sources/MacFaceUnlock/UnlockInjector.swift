@@ -1,6 +1,8 @@
 import ApplicationServices
+import Carbon
 import CoreGraphics
 import Foundation
+import MacFaceUnlockCore
 
 enum UnlockInjectorError: LocalizedError {
     case accessibilityNotGranted
@@ -44,24 +46,60 @@ final class UnlockInjector {
             throw UnlockInjectorError.eventSourceCreationFailed
         }
 
+        // Switch to an ASCII-capable input source (e.g., ABC / U.S.) when Korean or another
+        // non-ASCII IME is active so password keystrokes are not swallowed or composed as Hangul.
+        let previousInputSource = Self.switchToASCIIInputSourceIfNeeded()
+        defer {
+            if let prev = previousInputSource {
+                usleep(30_000)
+                TISSelectInputSource(prev)
+            }
+        }
+
         // Convert to mutable UTF-16 buffer so we can zero it before returning.
         var utf16 = Array(password.utf16)
         defer {
             for i in utf16.indices { utf16[i] = 0 }
         }
 
-        for i in utf16.indices {
-            var unit = utf16[i]
-            guard let down = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: true),
-                  let up = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: false) else {
-                throw UnlockInjectorError.eventCreationFailed
+        var usedUnicodeFallback = false
+        for scalar in password.unicodeScalars {
+            if let stroke = ASCIIKeyMap.stroke(for: scalar) {
+                guard let down = CGEvent(keyboardEventSource: source, virtualKey: stroke.keyCode, keyDown: true),
+                      let up = CGEvent(keyboardEventSource: source, virtualKey: stroke.keyCode, keyDown: false) else {
+                    throw UnlockInjectorError.eventCreationFailed
+                }
+                if stroke.needsShift {
+                    down.flags = .maskShift
+                    up.flags = .maskShift
+                }
+                down.post(tap: .cghidEventTap)
+                usleep(perCharDelayMicros / 2)
+                up.post(tap: .cghidEventTap)
+                usleep(perCharDelayMicros)
+            } else {
+                usedUnicodeFallback = true
+                var units = Array(String(scalar).utf16)
+                defer {
+                    for i in units.indices { units[i] = 0 }
+                }
+                for i in units.indices {
+                    var unit = units[i]
+                    guard let down = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: true),
+                          let up = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: false) else {
+                        throw UnlockInjectorError.eventCreationFailed
+                    }
+                    down.keyboardSetUnicodeString(stringLength: 1, unicodeString: &unit)
+                    up.keyboardSetUnicodeString(stringLength: 1, unicodeString: &unit)
+                    down.post(tap: .cghidEventTap)
+                    usleep(perCharDelayMicros / 2)
+                    up.post(tap: .cghidEventTap)
+                    usleep(perCharDelayMicros)
+                }
             }
-            down.keyboardSetUnicodeString(stringLength: 1, unicodeString: &unit)
-            up.keyboardSetUnicodeString(stringLength: 1, unicodeString: &unit)
-            down.post(tap: .cghidEventTap)
-            usleep(perCharDelayMicros / 2)
-            up.post(tap: .cghidEventTap)
-            usleep(perCharDelayMicros)
+        }
+        if usedUnicodeFallback {
+            AppLogger.shared.log(category: "unlock", "password contains non-ASCII scalar; used Unicode CGEvent fallback")
         }
 
         // Submit Return key
@@ -72,5 +110,32 @@ final class UnlockInjector {
         retDown.post(tap: .cghidEventTap)
         usleep(10_000)
         retUp.post(tap: .cghidEventTap)
+    }
+
+    /// Switches to an ASCII-capable keyboard input source if the current one is not ASCII-capable.
+    /// Returns the previous input source to restore after submitting, or `nil` if no switch occurred.
+    private static func switchToASCIIInputSourceIfNeeded() -> TISInputSource? {
+        guard let currentUnmanaged = TISCopyCurrentKeyboardInputSource() else { return nil }
+        let current = currentUnmanaged.takeRetainedValue()
+        if let rawPtr = TISGetInputSourceProperty(current, kTISPropertyInputSourceIsASCIICapable) {
+            let isASCII = Unmanaged<CFBoolean>.fromOpaque(rawPtr).takeUnretainedValue() == kCFBooleanTrue
+            if isASCII {
+                return nil
+            }
+        }
+
+        guard let asciiUnmanaged = TISCopyCurrentASCIICapableKeyboardInputSource() else {
+            AppLogger.shared.log(category: "unlock", "no ASCII-capable input source available to switch")
+            return nil
+        }
+        let asciiSource = asciiUnmanaged.takeRetainedValue()
+        let status = TISSelectInputSource(asciiSource)
+        if status == noErr {
+            AppLogger.shared.log(category: "unlock", "temporarily switched input source to ASCII-capable layout")
+            usleep(25_000)
+            return current
+        }
+        AppLogger.shared.log(category: "unlock", "failed to switch input source to ASCII (OSStatus=\(status))")
+        return nil
     }
 }

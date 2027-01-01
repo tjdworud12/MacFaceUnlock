@@ -253,6 +253,18 @@ private func runTests() throws {
         let sysctlRes = TrustedNetworkStore.resolveGatewayMACViaSysctl(gatewayIP: info.gatewayIP)
         expect(sysctlRes.mac == info.gatewayMAC, "sysctl RTF_LLINFO matches arp MAC (\(sysctlRes.note ?? "ok"))")
     }
+
+    // 14. ASCIIKeyMap covers all printable ASCII (0x20...0x7E)
+    var unmapped: [UInt32] = []
+    for code in UInt32(0x20)...UInt32(0x7E) {
+        if let scalar = Unicode.Scalar(code), ASCIIKeyMap.stroke(for: scalar) == nil {
+            unmapped.append(code)
+        }
+    }
+    expect(unmapped.isEmpty, "ASCIIKeyMap covers all printable ASCII chars (missing: \(unmapped))")
+    expect(ASCIIKeyMap.stroke(for: "A")?.needsShift == true && ASCIIKeyMap.stroke(for: "a")?.needsShift == false, "ASCIIKeyMap sets shift for uppercase")
+    expect(ASCIIKeyMap.stroke(for: "!".unicodeScalars.first!) == ASCIIKeyStroke(keyCode: 18, needsShift: true), "ASCIIKeyMap maps shifted symbol '!'")
+    expect(ASCIIKeyMap.stroke(for: "한".unicodeScalars.first!) == nil && !ASCIIKeyMap.isPureASCII("한글"), "ASCIIKeyMap returns nil for Hangul")
 }
 
 @main

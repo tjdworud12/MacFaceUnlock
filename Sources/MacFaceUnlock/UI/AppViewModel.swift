@@ -111,7 +111,11 @@ final class AppViewModel {
     func refreshStatus() {
         hasTemplate = templateStore.hasTemplate
         hasPassword = keychain.hasPassword()
+        let prevAX = axTrusted
         axTrusted = UnlockInjector.isAccessibilityTrusted(prompt: false)
+        if prevAX != axTrusted || !axTrusted {
+            AppLogger.shared.log(category: "permissions", "axTrusted=\(axTrusted) bundle=\(Bundle.main.bundleURL.path)")
+        }
         guardState = GuardState.load()
         launchAtLogin = (SMAppService.mainApp.status == .enabled)
         switch networkStore.loadResult() {
@@ -195,6 +199,28 @@ final class AppViewModel {
 
     func revealAppInFinder() {
         NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+    }
+
+    func resetAccessibilityPermission() {
+        errorMessage = nil
+        let bundleID = Bundle.main.bundleIdentifier ?? "com.macfaceunlock.local"
+        let res = TrustedNetworkStore.runCommand("/usr/bin/tccutil", ["reset", "Accessibility", bundleID], timeout: 5.0)
+        if res.succeeded {
+            AppLogger.shared.log(category: "permissions", "reset Accessibility TCC entry for \(bundleID) (bundle=\(Bundle.main.bundleURL.path))")
+            statusMessage = L10n.t(
+                "손쉬운 사용 권한 캐시를 초기화했습니다. 시스템 설정에서 MacFaceUnlock을 다시 허용해 주세요.",
+                "Accessibility permission cache cleared. Please re-enable MacFaceUnlock in System Settings."
+            )
+            openAccessibilitySettings()
+        } else {
+            let detail = res.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+            AppLogger.shared.log(category: "permissions", "tccutil reset failed exit=\(res.exitCode) err=\(detail)")
+            errorMessage = L10n.t(
+                "권한 캐시 초기화 실패 (code=\(res.exitCode)) \(detail)",
+                "Failed to reset permission cache (code=\(res.exitCode)) \(detail)"
+            )
+        }
+        refreshStatus()
     }
 
     private func resetCaptureUI(hint: String) {

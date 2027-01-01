@@ -27,6 +27,9 @@ struct SetupWizardView: View {
         .task {
             vm.refreshStatus()
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            vm.refreshStatus()
+        }
     }
 
     // MARK: - Header
@@ -280,6 +283,31 @@ private struct PermissionsStepView: View {
                 ) {
                     Button(L10n.t("Finder에서 앱 보기", "Reveal App")) { vm.revealAppInFinder() }
                     Button(L10n.t("설정 열기", "Open Settings")) { vm.openAccessibilitySettings() }
+                }
+
+                if !vm.axTrusted {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "info.circle")
+                            .foregroundStyle(.secondary)
+                            .font(.caption)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(
+                                L10n.t(
+                                    "앱 업데이트(ad-hoc 재서명) 후 시스템 설정에서 이미 켜져 있어도 '미허용'으로 보일 수 있습니다. 목록에서 제거(-) 후 다시 추가하거나 아래 버튼으로 권한 캐시를 초기화하세요.",
+                                    "After updating an ad-hoc signed build, macOS may still report 'Not Allowed' even if the toggle is ON. Remove (-) and re-add it, or reset the permission cache below."
+                                )
+                            )
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            Button(L10n.t("손쉬운 사용 권한 캐시 초기화", "Reset Accessibility Cache")) {
+                                vm.resetAccessibilityPermission()
+                            }
+                            .controlSize(.mini)
+                        }
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
                 }
             }
 
