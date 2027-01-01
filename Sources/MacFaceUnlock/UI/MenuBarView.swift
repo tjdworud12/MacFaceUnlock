@@ -81,6 +81,10 @@ struct MenuBarView: View {
                         ? L10n.t("업데이트 확인 중...", "Checking updates...")
                         : L10n.t("업데이트 확인 (v\(vm.currentVersion))", "Check for Updates (v\(vm.currentVersion))")
                 ) {
+                    vm.currentStep = .finish
+                    openWindow(id: "wizard")
+                    NSApp.setActivationPolicy(.regular)
+                    NSApp.activate(ignoringOtherApps: true)
                     vm.checkForUpdates(silent: false)
                 }
                 .disabled(vm.isCheckingUpdate)
