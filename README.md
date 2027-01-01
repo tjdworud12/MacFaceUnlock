@@ -12,6 +12,14 @@ Built purely with **Swift + Apple Frameworks** (`AVFoundation`, `Vision`, `CoreG
 
 ---
 
+## Demo
+
+<p align="center">
+  <img src="docs/demo.gif" alt="MacFaceUnlock Setup Wizard Demo" width="540">
+</p>
+
+---
+
 ## Features
 
 - **5-Step SwiftUI Setup Wizard:** `Welcome → Permissions → Enroll → Password → Finish` (no terminal required)

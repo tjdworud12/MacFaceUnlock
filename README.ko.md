@@ -12,6 +12,14 @@ Touch ID가 없는 Mac, 구형 MacBook, 클램셸(외부 모니터) 등 **일반
 
 ---
 
+## 데모
+
+<p align="center">
+  <img src="docs/demo.gif" alt="MacFaceUnlock 설정 마법사 데모" width="540">
+</p>
+
+---
+
 ## 주요 기능
 
 - **5단계 SwiftUI 설정 마법사:** 터미널 없이 `시작 → 권한 → 얼굴 등록 → 암호 저장 → 완료/감시`
