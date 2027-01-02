@@ -110,16 +110,21 @@ final class UnlockInjector {
             AppLogger.shared.log(category: "unlock", "password contains non-ASCII scalar; used Unicode CGEvent fallback")
         }
 
-        // Submit Return key
+        // Brief settle window before Return so LoginWindow secure input finishes committing the last character.
+        usleep(45_000)
+
+        // Submit Return key with explicit empty flags (prevents inherited Shift/Caps Lock modifiers).
         guard let retDown = CGEvent(keyboardEventSource: source, virtualKey: Self.returnVirtualKey, keyDown: true),
               let retUp = CGEvent(keyboardEventSource: source, virtualKey: Self.returnVirtualKey, keyDown: false) else {
             throw UnlockInjectorError.eventCreationFailed
         }
+        retDown.flags = []
+        retUp.flags = []
         retDown.post(tap: .cghidEventTap)
-        usleep(6_000)
+        usleep(14_000)
         retUp.post(tap: .cghidEventTap)
         let typingMs = Int(Date().timeIntervalSince(typingStart) * 1000)
-        AppLogger.shared.log(category: "perf", "unlock typing completed in \(typingMs)ms (perChar=\(perCharDelayMicros)us)")
+        AppLogger.shared.log(category: "perf", "unlock typing completed in \(typingMs)ms (perChar=\(perCharDelayMicros)us, returnSettle=45ms, returnHold=14ms)")
     }
 
     /// Runs a HIToolbox/TIS closure on the main thread without deadlocking if already on main.

@@ -99,6 +99,9 @@ final class LockWakeMonitor {
         for o in distObservers { dist.removeObserver(o) }
         wsObservers.removeAll()
         distObservers.removeAll()
+        Task { @MainActor in
+            LockScreenOverlay.shared.hide()
+        }
         emit("감시 중지")
     }
 
@@ -124,6 +127,9 @@ final class LockWakeMonitor {
     private func onScreenUnlocked() {
         isScreenLocked = false
         stopLockMonitorTimer()
+        Task { @MainActor in
+            LockScreenOverlay.shared.hide()
+        }
         emit("화면 잠금 해제 감지")
     }
 
@@ -171,7 +177,7 @@ final class LockWakeMonitor {
         lastIdleSeconds = idle
     }
 
-    private func handleTrigger(source: String) {
+    private func handleTrigger(source: String, bypassCooldown: Bool = false) {
         let now = Date()
         let actuallyLocked = Self.isSessionActuallyLocked()
         isScreenLocked = actuallyLocked
@@ -180,10 +186,21 @@ final class LockWakeMonitor {
             return
         }
         guard !isVerifying else { return }
-        guard now.timeIntervalSince(lastTriggerAt) >= 8.0 else { return }
+        if !bypassCooldown {
+            guard now.timeIntervalSince(lastTriggerAt) >= 8.0 else { return }
+        }
 
         let state = GuardState.load()
         if state.isBlocked(now: now).blocked {
+            let remaining: Int
+            if let until = state.cooldownUntil {
+                remaining = max(0, Int(ceil(until.timeIntervalSince(now))))
+            } else {
+                remaining = 0
+            }
+            Task { @MainActor in
+                LockScreenOverlay.shared.showCooldown(remainingSeconds: remaining)
+            }
             emit("트리거 무시(\(source)): 자동 비활성화/쿨다운 중")
             lastTriggerAt = now
             return
@@ -201,9 +218,12 @@ final class LockWakeMonitor {
         lastTriggerAt = now
         isVerifying = true
         emit("깨어남/복귀 감지(\(source)) → 얼굴 검증 시작")
+        Task { @MainActor in
+            LockScreenOverlay.shared.showScanning()
+        }
 
         let isDryRun = self.dryRun
-        let settleDelay: TimeInterval = (source == "hidActivityAfterIdle") ? 0.05 : 0.15
+        let settleDelay: TimeInterval = (source == "overlayRetry") ? 0.02 : ((source == "hidActivityAfterIdle") ? 0.05 : 0.15)
         let triggerStarted = Date()
         queue.async { [weak self] in
             defer { self?.isVerifying = false }
@@ -211,8 +231,28 @@ final class LockWakeMonitor {
             let rc = runVerify(dryRun: isDryRun, timeoutSeconds: 5.5)
             let totalMs = Int(Date().timeIntervalSince(triggerStarted) * 1000)
             if rc == 0 {
+                Task { @MainActor in
+                    LockScreenOverlay.shared.showSuccess()
+                }
                 self?.emit("검증 완료 (\(isDryRun ? "dry-run" : "잠금 해제 시도 완료"), total=\(totalMs)ms, settle=\(Int(settleDelay * 1000))ms)")
             } else {
+                let latestState = GuardState.load()
+                if latestState.isBlocked().blocked {
+                    let rem = latestState.cooldownUntil.map { max(0, Int(ceil($0.timeIntervalSinceNow))) } ?? 0
+                    Task { @MainActor in
+                        LockScreenOverlay.shared.showCooldown(remainingSeconds: rem)
+                    }
+                } else if rc == 5 {
+                    Task { @MainActor in
+                        LockScreenOverlay.shared.showPermissionNeeded()
+                    }
+                } else {
+                    Task { @MainActor in
+                        LockScreenOverlay.shared.showFailed(onRetry: { [weak self] in
+                            self?.handleTrigger(source: "overlayRetry", bypassCooldown: true)
+                        })
+                    }
+                }
                 self?.emit("검증 실패/폴백 (code=\(rc), total=\(totalMs)ms)")
             }
         }

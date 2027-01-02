@@ -8,11 +8,12 @@ set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="MacFaceUnlock"
-VERSION="${VERSION:-0.4.7}"
+VERSION="${VERSION:-0.5.0}"
 DIST_DIR="$PROJECT_DIR/dist"
 APP_BUNDLE="$DIST_DIR/$APP_NAME.app"
 CONTENTS_DIR="$APP_BUNDLE/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
+RESOURCES_DIR="$CONTENTS_DIR/Resources"
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 
 cd "$PROJECT_DIR"
@@ -28,9 +29,12 @@ fi
 
 echo "[2/4] 최소 .app 번들 생성 (TCC 카메라 권한용 Info.plist 포함, v${VERSION})"
 rm -rf "$APP_BUNDLE"
-mkdir -p "$MACOS_DIR"
+mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 cp "$BIN_PATH" "$MACOS_DIR/$APP_NAME"
 chmod +x "$MACOS_DIR/$APP_NAME"
+if [[ -f "$PROJECT_DIR/Resources/MacFaceUnlock.icns" ]]; then
+  cp "$PROJECT_DIR/Resources/MacFaceUnlock.icns" "$RESOURCES_DIR/MacFaceUnlock.icns"
+fi
 
 cat > "$CONTENTS_DIR/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -39,6 +43,8 @@ cat > "$CONTENTS_DIR/Info.plist" <<PLIST
 <dict>
   <key>CFBundleExecutable</key>
   <string>MacFaceUnlock</string>
+  <key>CFBundleIconFile</key>
+  <string>MacFaceUnlock.icns</string>
   <key>CFBundleIdentifier</key>
   <string>com.macfaceunlock.local</string>
   <key>CFBundleName</key>
